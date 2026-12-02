@@ -1,0 +1,301 @@
+# =====================================================================
+# PASO 02 · VERIFICACIÓN DE EMAIL Y RECUPERACIÓN DE CONTRASEÑA
+# ---------------------------------------------------------------------
+# OBJETIVO
+#   Verificar el correo electrónico del docente y permitir recuperar
+#   su contraseña cuando la haya olvidado.
+#
+# REQUIERE
+#   Paso 01: registro, login y sesiones.
+#
+# STACK
+#   Backend: Node.js + Express.
+#   Base de datos: MySQL 8.
+#   Email: Nodemailer.
+#
+# SEGURIDAD
+#   - Tokens aleatorios de 32 bytes.
+#   - En MySQL se almacena SHA-256 del token.
+#   - Tokens de un solo uso.
+#   - Verificación: expiración de 24 horas.
+#   - Recuperación: expiración de 1 hora.
+#   - Respuestas genéricas para evitar enumeración de cuentas.
+#   - Rate limiting para solicitudes de correo.
+#   - Contraseñas almacenadas con Argon2id.
+#   - Al restablecer la contraseña se invalidan todas las sesiones.
+#
+# =====================================================================
+
+openapi: 3.0.3
+
+info:
+  title: GestionApp API - Verificación y recuperación
+  version: 1.0.0
+  description: |
+    Verificación de email y recuperación de contraseñas.
+
+    Implementación:
+      - Node.js + Express.
+      - MySQL 8.
+      - Nodemailer.
+      - Argon2id.
+
+    TABLA token_email:
+
+      token_email
+      -----------
+      id          BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY
+      usuario_id  BIGINT UNSIGNED NOT NULL
+      tipo        ENUM('verificacion', 'reset') NOT NULL
+      token_hash  CHAR(64) NOT NULL UNIQUE
+      expira_en   DATETIME NOT NULL
+      usado_en    DATETIME NULL
+      creado_en   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+
+      FOREIGN KEY (usuario_id)
+        REFERENCES usuario(id)
+        ON DELETE CASCADE
+
+      Índices:
+        INDEX idx_token_usuario_tipo (usuario_id, tipo)
+        INDEX idx_token_expiracion (expira_en)
+
+    Los tokens originales nunca se almacenan en la base de datos.
+
+    Los timestamps se almacenan en UTC.
+
+servers:
+  - url: /api/v1
+
+security:
+  - cookieAuth: []
+
+tags:
+  - name: Verificación de email
+  - name: Recuperación de contraseña
+
+paths:
+  /auth/verify-email:
+    post:
+      tags: [Verificación de email]
+      operationId: verificarEmail
+      summary: Verificar dirección de correo
+      description: |
+        Recibe el token enviado por correo electrónico.
+
+        El servidor:
+          1. Calcula SHA-256 del token recibido.
+          2. Busca el registro correspondiente.
+          3. Verifica que no haya sido utilizado.
+          4. Verifica que no haya expirado.
+          5. Marca el token como utilizado.
+          6. Actualiza usuario.email_verificado = TRUE.
+
+        La operación debe ejecutarse en una transacción.
+
+        Un token inválido, vencido o utilizado no puede reutilizarse.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token:
+                  type: string
+                  minLength: 32
+                  maxLength: 128
+      responses:
+        "200":
+          description: Email verificado.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [mensaje]
+                properties:
+                  mensaje:
+                    type: string
+                    example: Correo electrónico verificado correctamente.
+        "400":
+          description: Token inválido, vencido o utilizado.
+          content:
+            application/json:
+              schema:
+                $ref: "./00-common.yaml#/components/schemas/Error"
+
+  /auth/resend-verification:
+    post:
+      tags: [Verificación de email]
+      operationId: reenviarVerificacion
+      summary: Solicitar nuevo correo de verificación
+      description: |
+        Solicita el envío de un nuevo enlace de verificación.
+
+        Comportamiento:
+          - Si el email existe y no está verificado, genera un token
+            nuevo y envía el correo.
+          - Invalida los tokens de verificación anteriores.
+          - Si no existe o ya está verificado, no revela esa información.
+
+        Siempre responde 202 para evitar enumeración de cuentas.
+      security: []
+      parameters:
+        - $ref: "./00-common.yaml#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 254
+      responses:
+        "202":
+          description: Solicitud procesada.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [mensaje]
+                properties:
+                  mensaje:
+                    type: string
+                    example: Si corresponde, recibirás un correo con instrucciones.
+        "403":
+          $ref: "./00-common.yaml#/components/responses/CsrfInvalido"
+        "422":
+          $ref: "./00-common.yaml#/components/responses/Invalido"
+        "429":
+          $ref: "./00-common.yaml#/components/responses/DemasiadasSolicitudes"
+
+  /auth/forgot-password:
+    post:
+      tags: [Recuperación de contraseña]
+      operationId: solicitarRecuperacion
+      summary: Solicitar recuperación de contraseña
+      description: |
+        Solicita un correo con un enlace para restablecer la contraseña.
+
+        Comportamiento:
+          - Si el email existe, genera un token de recuperación.
+          - Invalida los tokens de recuperación anteriores.
+          - Si el email no existe, no revela esa información.
+
+        Siempre responde 202.
+
+        El token expira después de una hora.
+      security: []
+      parameters:
+        - $ref: "./00-common.yaml#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 254
+      responses:
+        "202":
+          description: Solicitud procesada.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [mensaje]
+                properties:
+                  mensaje:
+                    type: string
+                    example: Si el correo está registrado, recibirás instrucciones.
+        "403":
+          $ref: "./00-common.yaml#/components/responses/CsrfInvalido"
+        "422":
+          $ref: "./00-common.yaml#/components/responses/Invalido"
+        "429":
+          $ref: "./00-common.yaml#/components/responses/DemasiadasSolicitudes"
+
+  /auth/reset-password:
+    post:
+      tags: [Recuperación de contraseña]
+      operationId: restablecerContrasena
+      summary: Restablecer contraseña
+      description: |
+        Permite establecer una contraseña nueva mediante un token válido.
+
+        El servidor:
+          1. Calcula SHA-256 del token.
+          2. Busca el registro correspondiente.
+          3. Verifica tipo = reset.
+          4. Verifica que no haya sido utilizado.
+          5. Verifica que no haya expirado.
+          6. Genera un nuevo hash Argon2id.
+          7. Actualiza usuario.password_hash.
+          8. Marca el token como utilizado.
+          9. Elimina todas las sesiones del usuario.
+
+        Todo debe realizarse en una transacción.
+
+        El usuario deberá iniciar sesión nuevamente.
+      security: []
+      parameters:
+        - $ref: "./00-common.yaml#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - token
+                - password
+              properties:
+                token:
+                  type: string
+                  minLength: 32
+                  maxLength: 128
+                password:
+                  type: string
+                  format: password
+                  minLength: 10
+                  maxLength: 128
+                  writeOnly: true
+      responses:
+        "200":
+          description: Contraseña restablecida.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [mensaje]
+                properties:
+                  mensaje:
+                    type: string
+                    example: Contraseña restablecida correctamente.
+        "400":
+          description: Token inválido, vencido o utilizado.
+          content:
+            application/json:
+              schema:
+                $ref: "./00-common.yaml#/components/schemas/Error"
+        "403":
+          $ref: "./00-common.yaml#/components/responses/CsrfInvalido"
+        "422":
+          $ref: "./00-common.yaml#/components/responses/Invalido"
+        "429":
+          $ref: "./00-common.yaml#/components/responses/DemasiadasSolicitudes"
+
+components:
+  securitySchemes:
+    cookieAuth:
+      $ref: "./00-common.yaml#/components/securitySchemes/cookieAuth"

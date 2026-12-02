@@ -1,0 +1,300 @@
+openapi: 3.0.3
+
+info:
+  title: GestionApp API - Contratos comunes
+  version: 1.0.0
+  description: |
+    API del sistema de gestión de notas.
+
+    Stack:
+      - Backend: Node.js + Express.
+      - Base de datos: MySQL 8.
+      - Frontend: React.
+
+    Convenciones:
+      - Prefijo de API: /api/v1.
+      - Formato general: JSON.
+      - Autenticación mediante sesiones almacenadas en servidor.
+      - Cookie de sesión HttpOnly: sid.
+      - Cookie CSRF legible por JavaScript: csrf.
+      - Las operaciones mutantes requieren X-CSRF-Token.
+      - Todas las consultas de recursos deben filtrar por el usuario
+        autenticado.
+      - Un recurso perteneciente a otro usuario responde 404.
+      - Las notas se almacenan con dos decimales como máximo.
+      - Los cálculos académicos se realizan con centésimas enteras,
+        nunca con operaciones de punto flotante.
+      - Los promedios se calculan al consultar; no se almacenan.
+      - Los valores académicos se validan en el backend y, cuando
+        corresponda, también mediante restricciones en MySQL.
+
+servers:
+  - url: /api/v1
+
+security:
+  - cookieAuth: []
+
+tags:
+  - name: Autenticación
+  - name: Cursos
+  - name: Alumnos
+  - name: Evaluaciones
+  - name: Notas
+  - name: Resultados
+  - name: RITE
+  - name: Estadísticas
+  - name: Exportación
+
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: sid
+
+  parameters:
+    CursoId:
+      name: cursoId
+      in: path
+      required: true
+      schema:
+        $ref: "#/components/schemas/Id"
+
+    EvaluacionId:
+      name: evaluacionId
+      in: path
+      required: true
+      schema:
+        $ref: "#/components/schemas/Id"
+
+    InscripcionId:
+      name: inscripcionId
+      in: path
+      required: true
+      schema:
+        $ref: "#/components/schemas/Id"
+
+    Cuatrimestre:
+      name: cuatrimestre
+      in: path
+      required: true
+      schema:
+        $ref: "#/components/schemas/Cuatrimestre"
+
+    CsrfToken:
+      name: X-CSRF-Token
+      in: header
+      required: true
+      description: Token CSRF asociado a la sesión.
+      schema:
+        type: string
+        minLength: 32
+
+  schemas:
+    Id:
+      type: integer
+      minimum: 1
+      example: 15
+
+    Cuatrimestre:
+      type: integer
+      enum: [1, 2]
+      example: 1
+
+    CuatriModo:
+      type: string
+      enum:
+        - nota_mas
+        - porcentaje_50
+      description: |
+        nota_mas:
+          Promedio = (S + C) / (n + 1).
+
+        porcentaje_50:
+          Promedio = (S / n + C) / 2.
+
+    EstadoNota:
+      type: string
+      enum:
+        - pendiente
+        - calificada
+        - ausente
+        - exento
+      description: |
+        pendiente:
+          No existe un registro en la tabla nota.
+
+        calificada:
+          Existe una nota de prueba obligatoria.
+
+        ausente:
+          El alumno estuvo ausente en la prueba.
+          Puede tener recuperatorio.
+
+        exento:
+          El alumno está exento de esa evaluación.
+          No tiene notas asociadas.
+
+    Rite:
+      type: string
+      enum:
+        - TEA
+        - TEP
+        - TED
+      description: |
+        TEA: Trayectoria Educativa Avanzada.
+        TEP: Trayectoria Educativa en Proceso.
+        TED: Trayectoria Educativa Discontinua.
+
+        TEA y TEP se asignan automáticamente al cerrar
+        o recerrar el cuatrimestre.
+
+        TED nunca se asigna automáticamente.
+        Solamente puede asignarlo el docente.
+
+    Nota:
+      type: number
+      minimum: 1
+      maximum: 10
+      multipleOf: 0.01
+      example: 7.50
+      description: |
+        Nota numérica entre 1 y 10, con hasta dos decimales.
+        Los cálculos internos utilizan centésimas enteras.
+
+    Evaluacion:
+      type: object
+      required:
+        - id
+        - cuatrimestre
+        - nombre
+        - orden
+        - cerrada
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        cuatrimestre:
+          $ref: "#/components/schemas/Cuatrimestre"
+        nombre:
+          type: string
+        orden:
+          type: integer
+          minimum: 1
+        cerrada:
+          type: boolean
+
+    CuatrimestreEstado:
+      type: object
+      required:
+        - numero
+        - cerrado
+        - desactualizado
+      properties:
+        numero:
+          $ref: "#/components/schemas/Cuatrimestre"
+        cerrado:
+          type: boolean
+        desactualizado:
+          type: boolean
+          description: |
+            Indica que hubo modificaciones posteriores al último
+            cierre y que es necesario recerrar el cuatrimestre.
+
+    ResultadoAlumno:
+      type: object
+      required:
+        - cuatrimestral
+        - intensificacion
+        - rite
+        - rite_manual
+      properties:
+        cuatrimestral:
+          type: number
+          minimum: 1
+          maximum: 10
+          multipleOf: 0.01
+          nullable: true
+
+        intensificacion:
+          type: integer
+          minimum: 1
+          maximum: 10
+          nullable: true
+          description: |
+            Nota entera de intensificación.
+            NULL significa que no existe nota cargada.
+
+        rite:
+          type: string
+          enum: [TEA, TEP, TED]
+          nullable: true
+
+        rite_manual:
+          type: boolean
+          description: |
+            TRUE cuando el docente intervino manualmente el RITE.
+            Los recierres no modifican esos resultados.
+
+    Error:
+      type: object
+      required:
+        - codigo
+        - mensaje
+      properties:
+        codigo:
+          type: string
+          example: VALIDACION
+        mensaje:
+          type: string
+          example: Los datos enviados no son válidos.
+        detalles:
+          description: Información adicional del error.
+          nullable: true
+          oneOf:
+            - type: array
+              items: {}
+            - type: object
+              additionalProperties: true
+
+  responses:
+    NoAutenticado:
+      description: Sesión inexistente, vencida o inválida.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+
+    CsrfInvalido:
+      description: Token CSRF ausente o inválido.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+
+    NoEncontrado:
+      description: Recurso inexistente o no perteneciente al usuario.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+
+    Conflicto:
+      description: La operación no puede realizarse por el estado actual del recurso.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+
+    Invalido:
+      description: Datos enviados inválidos.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+
+    DemasiadasSolicitudes:
+      description: Se superó el límite de solicitudes permitido.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"

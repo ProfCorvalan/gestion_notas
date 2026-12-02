@@ -1,0 +1,410 @@
+# =====================================================================
+# PASO 05 · EVALUACIONES
+# ---------------------------------------------------------------------
+# OBJETIVO
+#   Gestionar las evaluaciones de cada asignación docente.
+#
+# REQUIERE
+#   Paso 00: convenciones generales.
+#   Paso 01: autenticación y sesiones.
+#   Paso 03: cursos y materias.
+#
+# STACK
+#   Backend: Node.js + Express.
+#   Base de datos: MySQL 8.
+#
+# =====================================================================
+
+openapi: 3.0.3
+
+info:
+  title: GestionApp API - Evaluaciones
+  version: 1.0.0
+  description: |
+    Gestión de evaluaciones por asignación docente y cuatrimestre.
+
+    TABLA evaluacion:
+
+      evaluacion
+      ----------
+      id              BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY
+      curso_id        BIGINT UNSIGNED NOT NULL
+      cuatrimestre    TINYINT UNSIGNED NOT NULL
+      titulo          VARCHAR(120) NOT NULL
+      fecha           DATE NOT NULL
+      orden           SMALLINT UNSIGNED NOT NULL
+      tipo            ENUM('original', 'recuperatorio') NOT NULL
+      evaluacion_base_id BIGINT UNSIGNED NULL
+      creado_en       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+      actualizado_en  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+                      ON UPDATE CURRENT_TIMESTAMP
+
+      FOREIGN KEY (curso_id)
+        REFERENCES curso(id)
+        ON DELETE RESTRICT
+
+      FOREIGN KEY (evaluacion_base_id)
+        REFERENCES evaluacion(id)
+        ON DELETE RESTRICT
+
+      INDEX idx_evaluacion_curso_cuatri (
+        curso_id,
+        cuatrimestre,
+        orden
+      )
+
+      UNIQUE KEY uq_evaluacion_recuperatorio (
+        evaluacion_base_id
+      )
+
+    REGLAS:
+      - Cada evaluación pertenece a una asignación docente.
+      - Cada evaluación corresponde a un cuatrimestre.
+      - cuatrimestre admite únicamente 1 o 2.
+      - Una evaluación original no tiene evaluacion_base_id.
+      - Un recuperatorio referencia una evaluación original.
+      - Una evaluación original admite como máximo un recuperatorio.
+      - Un recuperatorio debe pertenecer al mismo curso y cuatrimestre
+        que su evaluación original.
+      - Un recuperatorio no puede ser base de otro recuperatorio.
+      - Las evaluaciones se ordenan mediante el campo orden.
+      - Las evaluaciones con notas asociadas no pueden eliminarse.
+      - Las evaluaciones de un cuatrimestre cerrado no pueden
+        modificarse ni eliminarse.
+      - Todas las operaciones verifican la propiedad del curso.
+      - Las fechas se almacenan como DATE, sin conversión horaria.
+
+servers:
+  - url: /api/v1
+
+security:
+  - cookieAuth: []
+
+tags:
+  - name: Evaluaciones
+
+paths:
+  /cursos/{cursoId}/evaluaciones:
+    parameters:
+      - $ref: "./00-common.yaml#/components/parameters/CursoId"
+
+    get:
+      tags: [Evaluaciones]
+      operationId: listarEvaluaciones
+      summary: Listar evaluaciones de una asignación
+      description: |
+        Devuelve las evaluaciones del curso indicado.
+
+        Permite filtrar por cuatrimestre.
+
+        Orden:
+          1. Cuatrimestre ascendente.
+          2. Orden ascendente.
+          3. Fecha ascendente.
+
+        Incluye evaluaciones originales y recuperatorios.
+      parameters:
+        - $ref: "./00-common.yaml#/components/parameters/Cuatrimestre"
+      responses:
+        "200":
+          description: Evaluaciones encontradas.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Evaluacion"
+        "401":
+          $ref: "./00-common.yaml#/components/responses/NoAutenticado"
+        "404":
+          $ref: "./00-common.yaml#/components/responses/NoEncontrado"
+
+    post:
+      tags: [Evaluaciones]
+      operationId: crearEvaluacion
+      summary: Crear evaluación
+      description: |
+        Crea una evaluación original o un recuperatorio.
+
+        Para una evaluación original:
+          - tipo = original.
+          - evaluacion_base_id = NULL.
+
+        Para un recuperatorio:
+          - tipo = recuperatorio.
+          - evaluacion_base_id debe identificar una evaluación original.
+          - La evaluación original debe pertenecer al mismo curso
+            y cuatrimestre.
+          - No puede existir otro recuperatorio de esa evaluación.
+
+        El servidor valida que el cuatrimestre esté abierto.
+
+        La restricción UNIQUE de evaluacion_base_id garantiza que
+        no se creen dos recuperatorios simultáneamente.
+      parameters:
+        - $ref: "./00-common.yaml#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EvaluacionCrear"
+      responses:
+        "201":
+          description: Evaluación creada.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Evaluacion"
+        "401":
+          $ref: "./00-common.yaml#/components/responses/NoAutenticado"
+        "403":
+          description: CSRF inválido o cuatrimestre cerrado.
+          content:
+            application/json:
+              schema:
+                $ref: "./00-common.yaml#/components/schemas/Error"
+        "404":
+          $ref: "./00-common.yaml#/components/responses/NoEncontrado"
+        "409":
+          description: Ya existe un recuperatorio o hay un conflicto.
+          content:
+            application/json:
+              schema:
+                $ref: "./00-common.yaml#/components/schemas/Error"
+        "422":
+          $ref: "./00-common.yaml#/components/responses/Invalido"
+
+  /evaluaciones/{evaluacionId}:
+    parameters:
+      - name: evaluacionId
+        in: path
+        required: true
+        schema:
+          $ref: "./00-common.yaml#/components/schemas/Id"
+
+    get:
+      tags: [Evaluaciones]
+      operationId: obtenerEvaluacion
+      summary: Obtener evaluación
+      description: |
+        Devuelve el detalle de una evaluación.
+
+        Si el identificador no existe o pertenece a otro docente,
+        responde 404.
+      responses:
+        "200":
+          description: Evaluación encontrada.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Evaluacion"
+        "401":
+          $ref: "./00-common.yaml#/components/responses/NoAutenticado"
+        "404":
+          $ref: "./00-common.yaml#/components/responses/NoEncontrado"
+
+    patch:
+      tags: [Evaluaciones]
+      operationId: actualizarEvaluacion
+      summary: Modificar evaluación
+      description: |
+        Permite modificar:
+          - Título.
+          - Fecha.
+          - Orden.
+
+        No permite cambiar el curso, cuatrimestre, tipo ni evaluación
+        base.
+
+        Se requiere que el cuatrimestre esté abierto.
+
+        Si la evaluación tiene notas cargadas, modificar título,
+        fecha u orden no altera las notas asociadas.
+      parameters:
+        - $ref: "./00-common.yaml#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EvaluacionActualizar"
+      responses:
+        "200":
+          description: Evaluación actualizada.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Evaluacion"
+        "401":
+          $ref: "./00-common.yaml#/components/responses/NoAutenticado"
+        "403":
+          description: CSRF inválido o cuatrimestre cerrado.
+          content:
+            application/json:
+              schema:
+                $ref: "./00-common.yaml#/components/schemas/Error"
+        "404":
+          $ref: "./00-common.yaml#/components/responses/NoEncontrado"
+        "422":
+          $ref: "./00-common.yaml#/components/responses/Invalido"
+
+    delete:
+      tags: [Evaluaciones]
+      operationId: eliminarEvaluacion
+      summary: Eliminar evaluación
+      description: |
+        Elimina una evaluación únicamente si no tiene notas asociadas.
+
+        Una evaluación original no puede eliminarse si tiene un
+        recuperatorio asociado.
+
+        Se requiere que el cuatrimestre esté abierto.
+
+        La operación debe ejecutarse dentro de una transacción.
+      parameters:
+        - $ref: "./00-common.yaml#/components/parameters/CsrfToken"
+      responses:
+        "204":
+          description: Evaluación eliminada.
+        "401":
+          $ref: "./00-common.yaml#/components/responses/NoAutenticado"
+        "403":
+          description: CSRF inválido o cuatrimestre cerrado.
+          content:
+            application/json:
+              schema:
+                $ref: "./00-common.yaml#/components/schemas/Error"
+        "404":
+          $ref: "./00-common.yaml#/components/responses/NoEncontrado"
+        "409":
+          description: La evaluación tiene notas o recuperatorio asociado.
+          content:
+            application/json:
+              schema:
+                $ref: "./00-common.yaml#/components/schemas/Error"
+
+components:
+  securitySchemes:
+    cookieAuth:
+      $ref: "./00-common.yaml#/components/securitySchemes/cookieAuth"
+
+  schemas:
+    Evaluacion:
+      type: object
+      required:
+        - id
+        - curso_id
+        - cuatrimestre
+        - titulo
+        - fecha
+        - orden
+        - tipo
+        - evaluacion_base_id
+        - creado_en
+        - actualizado_en
+      properties:
+        id:
+          $ref: "./00-common.yaml#/components/schemas/Id"
+
+        curso_id:
+          $ref: "./00-common.yaml#/components/schemas/Id"
+
+        cuatrimestre:
+          $ref: "./00-common.yaml#/components/schemas/Cuatrimestre"
+
+        titulo:
+          type: string
+          minLength: 1
+          maxLength: 120
+
+        fecha:
+          type: string
+          format: date
+
+        orden:
+          type: integer
+          minimum: 1
+          maximum: 65535
+
+        tipo:
+          type: string
+          enum:
+            - original
+            - recuperatorio
+
+        evaluacion_base_id:
+          allOf:
+            - $ref: "./00-common.yaml#/components/schemas/Id"
+          nullable: true
+
+        creado_en:
+          type: string
+          format: date-time
+
+        actualizado_en:
+          type: string
+          format: date-time
+
+    EvaluacionCrear:
+      type: object
+      additionalProperties: false
+      required:
+        - cuatrimestre
+        - titulo
+        - fecha
+        - orden
+        - tipo
+      properties:
+        cuatrimestre:
+          $ref: "./00-common.yaml#/components/schemas/Cuatrimestre"
+
+        titulo:
+          type: string
+          minLength: 1
+          maxLength: 120
+
+        fecha:
+          type: string
+          format: date
+
+        orden:
+          type: integer
+          minimum: 1
+          maximum: 65535
+
+        tipo:
+          type: string
+          enum:
+            - original
+            - recuperatorio
+
+        evaluacion_base_id:
+          type: integer
+          nullable: true
+          description: |
+            Obligatorio si tipo = recuperatorio.
+            Debe ser NULL si tipo = original.
+
+    EvaluacionActualizar:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        titulo:
+          type: string
+          minLength: 1
+          maxLength: 120
+
+        fecha:
+          type: string
+          format: date
+
+        orden:
+          type: integer
+          minimum: 1
+          maximum: 65535

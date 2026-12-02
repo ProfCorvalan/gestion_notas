@@ -1,0 +1,267 @@
+# =====================================================================
+# PASO 11 · EXPORTACIÓN PDF
+# ---------------------------------------------------------------------
+# OBJETIVO
+#   Generar documentos PDF con información académica del docente.
+#
+# REQUIERE
+#   Paso 00: convenciones generales.
+#   Paso 03: cursos.
+#   Paso 04: alumnos.
+#   Paso 05: evaluaciones.
+#   Paso 06: notas.
+#   Paso 07: cálculos.
+#   Paso 08: gestión cuatrimestral.
+#   Paso 09: intensificación y RITE anual.
+#
+# STACK
+#   Backend: Node.js + Express.
+#   Base de datos: MySQL 8.
+#   Generación PDF: Puppeteer.
+#
+# =====================================================================
+
+openapi: 3.0.3
+
+info:
+  title: GestionApp API - Exportación PDF
+  version: 1.0.0
+  description: |
+    Generación de documentos PDF con información académica.
+
+    REGLAS GENERALES:
+
+      - Los documentos contienen exclusivamente datos del docente
+        autenticado.
+      - La generación se realiza en el backend.
+      - Los documentos se generan bajo demanda.
+      - No se almacenan permanentemente en el servidor.
+      - Los promedios se calculan al momento de generar el documento.
+      - Los valores NULL se muestran como "Sin calificación".
+      - Los estados AUSENTE y SIN_NOTA se muestran diferenciados.
+      - Los documentos utilizan fechas y horarios en formato local.
+      - La generación debe limitarse para evitar consumo excesivo
+        de memoria y CPU.
+
+    SEGURIDAD:
+
+      - Solo se pueden exportar cursos pertenecientes al docente.
+      - Los datos se consultan utilizando el usuario autenticado.
+      - No se aceptan rutas, archivos ni plantillas HTML proporcionadas
+        por el cliente.
+      - Los datos insertados en HTML deben escaparse.
+      - Puppeteer debe ejecutarse sin acceso innecesario a recursos
+        externos.
+      - Se bloquean solicitudes a dominios externos.
+      - Se establecen límites de tiempo y concurrencia.
+      - Los archivos temporales se eliminan incluso si ocurre un error.
+
+servers:
+  - url: /api/v1
+
+security:
+  - cookieAuth: []
+
+tags:
+  - name: Exportación PDF
+    description: Generación de planillas y reportes académicos.
+
+paths:
+  /cursos/{cursoId}/exportar/planilla:
+    parameters:
+      - $ref: "./00-common.yaml#/components/parameters/CursoId"
+
+    get:
+      tags: [Exportación PDF]
+      operationId: exportarPlanillaCurso
+      summary: Exportar planilla general del curso
+      description: |
+        Genera un PDF con la información general del curso.
+
+        Incluye:
+          - Datos de la escuela.
+          - Curso y materia.
+          - Año lectivo.
+          - Listado de alumnos.
+          - Evaluaciones.
+          - Notas cargadas.
+          - Estados AUSENTE y SIN_NOTA diferenciados.
+          - Promedios calculados.
+
+        Los alumnos se ordenan por apellido y nombre.
+
+        Las evaluaciones se ordenan por fecha y orden de carga.
+      parameters:
+        - name: cuatrimestre
+          in: query
+          required: true
+          schema:
+            $ref: "./00-common.yaml#/components/schemas/Cuatrimestre"
+
+      responses:
+        "200":
+          description: Archivo PDF generado.
+          headers:
+            Content-Disposition:
+              description: Nombre sugerido del archivo.
+              schema:
+                type: string
+                example: attachment; filename="planilla-curso.pdf"
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+
+        "401":
+          $ref: "./00-common.yaml#/components/responses/NoAutenticado"
+
+        "404":
+          $ref: "./00-common.yaml#/components/responses/NoEncontrado"
+
+        "429":
+          description: Se alcanzó el límite de generación de PDF.
+          content:
+            application/json:
+              schema:
+                $ref: "./00-common.yaml#/components/schemas/Error"
+
+        "500":
+          description: Error al generar el documento.
+          content:
+            application/json:
+              schema:
+                $ref: "./00-common.yaml#/components/schemas/Error"
+
+  /cursos/{cursoId}/exportar/resultados:
+    parameters:
+      - $ref: "./00-common.yaml#/components/parameters/CursoId"
+
+    get:
+      tags: [Exportación PDF]
+      operationId: exportarResultadosCurso
+      summary: Exportar resultados cuatrimestrales
+      description: |
+        Genera un PDF con los resultados académicos del cuatrimestre.
+
+        Incluye:
+          - Datos del curso.
+          - Listado de alumnos.
+          - Promedio de cada alumno.
+          - Estado calculado TEA o TEP.
+          - Estado RITE manual, si corresponde.
+          - Nota de intensificación, si existe.
+
+        El promedio se calcula utilizando las notas efectivas.
+
+        Las evaluaciones recuperatorias sustituyen siempre a las
+        originales para el cálculo.
+
+        Si no existen notas efectivas calificadas, el promedio se
+        muestra como "Sin calificación".
+
+        No se genera una barra de promedio para valores NULL.
+      parameters:
+        - name: cuatrimestre
+          in: query
+          required: true
+          schema:
+            $ref: "./00-common.yaml#/components/schemas/Cuatrimestre"
+
+      responses:
+        "200":
+          description: Archivo PDF generado.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+
+        "401":
+          $ref: "./00-common.yaml#/components/responses/NoAutenticado"
+
+        "404":
+          $ref: "./00-common.yaml#/components/responses/NoEncontrado"
+
+        "429":
+          description: Se alcanzó el límite de generación de PDF.
+          content:
+            application/json:
+              schema:
+                $ref: "./00-common.yaml#/components/schemas/Error"
+
+        "500":
+          description: Error al generar el documento.
+          content:
+            application/json:
+              schema:
+                $ref: "./00-common.yaml#/components/schemas/Error"
+
+  /cursos/{cursoId}/exportar/rite-anual:
+    parameters:
+      - $ref: "./00-common.yaml#/components/parameters/CursoId"
+
+    get:
+      tags: [Exportación PDF]
+      operationId: exportarRiteAnual
+      summary: Exportar RITE anual
+      description: |
+        Genera un PDF con el RITE anual del curso.
+
+        Incluye:
+          - Datos institucionales.
+          - Curso, materia y año lectivo.
+          - Listado de alumnos.
+          - Promedios de ambos cuatrimestres.
+          - Intensificaciones registradas.
+          - Estado RITE anual definitivo.
+          - Fecha de generación.
+
+        El documento identifica expresamente que corresponde al
+        RITE anual.
+
+        Los estados RITE se muestran según los datos definitivos
+        registrados por el docente.
+
+        Si el RITE anual todavía no está cerrado, el documento
+        indica que se trata de un documento no definitivo.
+      responses:
+        "200":
+          description: Archivo PDF generado.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+
+        "401":
+          $ref: "./00-common.yaml#/components/responses/NoAutenticado"
+
+        "404":
+          $ref: "./00-common.yaml#/components/responses/NoEncontrado"
+
+        "409":
+          description: No existen datos suficientes para generar el RITE.
+          content:
+            application/json:
+              schema:
+                $ref: "./00-common.yaml#/components/schemas/Error"
+
+        "429":
+          description: Se alcanzó el límite de generación de PDF.
+          content:
+            application/json:
+              schema:
+                $ref: "./00-common.yaml#/components/schemas/Error"
+
+        "500":
+          description: Error al generar el documento.
+          content:
+            application/json:
+              schema:
+                $ref: "./00-common.yaml#/components/schemas/Error"
+
+components:
+  securitySchemes:
+    cookieAuth:
+      $ref: "./00-common.yaml#/components/securitySchemes/cookieAuth"

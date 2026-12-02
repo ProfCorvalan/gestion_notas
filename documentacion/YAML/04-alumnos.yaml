@@ -1,0 +1,458 @@
+# =====================================================================
+# PASO 04 · ALUMNOS E INSCRIPCIONES
+# ---------------------------------------------------------------------
+# OBJETIVO
+#   Gestionar los alumnos inscriptos en cada asignación docente.
+#
+# REQUIERE
+#   Paso 00: convenciones generales.
+#   Paso 01: autenticación y sesiones.
+#   Paso 03: cursos y materias.
+#
+# STACK
+#   Backend: Node.js + Express.
+#   Base de datos: MySQL 8.
+#
+# =====================================================================
+
+openapi: 3.0.3
+
+info:
+  title: GestionApp API - Alumnos
+  version: 1.0.0
+  description: |
+    Gestión de alumnos e inscripciones por asignación docente.
+
+    Cada inscripción vincula un alumno con una asignación concreta.
+    La matrícula es independiente para cada asignación.
+
+    TABLA alumno:
+
+      alumno
+      ------
+      id              BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY
+      usuario_id      BIGINT UNSIGNED NOT NULL
+      apellido        VARCHAR(100) NOT NULL
+      nombre          VARCHAR(100) NOT NULL
+      creado_en       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+      actualizado_en  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+                      ON UPDATE CURRENT_TIMESTAMP
+
+      FOREIGN KEY (usuario_id)
+        REFERENCES usuario(id)
+        ON DELETE CASCADE
+
+      INDEX idx_alumno_usuario (usuario_id)
+
+    TABLA inscripcion:
+
+      inscripcion
+      -----------
+      id              BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY
+      alumno_id       BIGINT UNSIGNED NOT NULL
+      curso_id        BIGINT UNSIGNED NOT NULL
+      creado_en       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+
+      FOREIGN KEY (alumno_id)
+        REFERENCES alumno(id)
+        ON DELETE CASCADE
+
+      FOREIGN KEY (curso_id)
+        REFERENCES curso(id)
+        ON DELETE CASCADE
+
+      UNIQUE KEY uq_inscripcion_alumno_curso (
+        alumno_id,
+        curso_id
+      )
+
+      INDEX idx_inscripcion_curso (curso_id)
+
+    REGLAS:
+      - Un docente solamente accede a sus propios alumnos.
+      - Un alumno puede estar inscripto en varias asignaciones.
+      - No puede existir una inscripción duplicada en la misma
+        asignación.
+      - La matrícula es independiente por asignación.
+      - Los alumnos se ordenan por apellido y luego por nombre.
+      - La comparación de nombres debe utilizar una collation
+        compatible con español.
+      - No se permiten alumnos sin inscripción.
+      - No se permite eliminar una inscripción si tiene información
+        académica asociada.
+      - No se permite eliminar un alumno si tiene inscripciones.
+      - Todas las operaciones validan la propiedad de los recursos.
+      - Los identificadores ajenos responden 404.
+
+    IMPORTANTE:
+      Las relaciones deben garantizar que alumno.usuario_id y
+      curso.usuario_id coincidan. No alcanza con validar cada FK
+      por separado: la aplicación debe comprobar la pertenencia
+      dentro de una transacción o utilizar claves foráneas compuestas.
+
+servers:
+  - url: /api/v1
+
+security:
+  - cookieAuth: []
+
+tags:
+  - name: Alumnos
+  - name: Inscripciones
+
+paths:
+  /cursos/{cursoId}/alumnos:
+    parameters:
+      - $ref: "./00-common.yaml#/components/parameters/CursoId"
+
+    get:
+      tags: [Alumnos]
+      operationId: listarAlumnosCurso
+      summary: Listar alumnos de una asignación
+      description: |
+        Devuelve los alumnos inscriptos en la asignación indicada.
+
+        Orden:
+          1. Apellido ascendente.
+          2. Nombre ascendente.
+
+        El servidor verifica que el curso pertenezca al docente
+        autenticado.
+
+        No devuelve alumnos de otras asignaciones.
+      responses:
+        "200":
+          description: Listado de alumnos.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AlumnoInscripto"
+        "401":
+          $ref: "./00-common.yaml#/components/responses/NoAutenticado"
+        "404":
+          $ref: "./00-common.yaml#/components/responses/NoEncontrado"
+
+    post:
+      tags: [Alumnos]
+      operationId: crearAlumnoCurso
+      summary: Crear alumno e inscribirlo
+      description: |
+        Crea un alumno y su inscripción en la asignación indicada.
+
+        Ambas operaciones deben ejecutarse dentro de una transacción.
+
+        El servidor obtiene usuario_id desde la sesión.
+
+        No se permite crear alumnos sin inscripción.
+
+        Si falla la inscripción, también se revierte la creación
+        del alumno.
+      parameters:
+        - $ref: "./00-common.yaml#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AlumnoCrear"
+      responses:
+        "201":
+          description: Alumno creado e inscripto.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlumnoInscripto"
+        "401":
+          $ref: "./00-common.yaml#/components/responses/NoAutenticado"
+        "403":
+          $ref: "./00-common.yaml#/components/responses/CsrfInvalido"
+        "404":
+          $ref: "./00-common.yaml#/components/responses/NoEncontrado"
+        "422":
+          $ref: "./00-common.yaml#/components/responses/Invalido"
+
+  /inscripciones/{inscripcionId}:
+    parameters:
+      - $ref: "./00-common.yaml#/components/parameters/InscripcionId"
+
+    get:
+      tags: [Inscripciones]
+      operationId: obtenerInscripcion
+      summary: Obtener inscripción
+      description: |
+        Devuelve los datos del alumno y de la asignación asociada.
+
+        La inscripción debe pertenecer al docente autenticado.
+      responses:
+        "200":
+          description: Inscripción encontrada.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlumnoInscripto"
+        "401":
+          $ref: "./00-common.yaml#/components/responses/NoAutenticado"
+        "404":
+          $ref: "./00-common.yaml#/components/responses/NoEncontrado"
+
+    patch:
+      tags: [Inscripciones]
+      operationId: actualizarAlumno
+      summary: Modificar datos personales del alumno
+      description: |
+        Modifica apellido o nombre del alumno asociado a la inscripción.
+
+        El cambio se refleja en todas las asignaciones donde el mismo
+        alumno esté inscripto.
+
+        No permite cambiar alumno_id ni curso_id.
+
+        El servidor verifica que la inscripción y el alumno pertenezcan
+        al docente autenticado.
+      parameters:
+        - $ref: "./00-common.yaml#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AlumnoActualizar"
+      responses:
+        "200":
+          description: Datos del alumno actualizados.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlumnoInscripto"
+        "401":
+          $ref: "./00-common.yaml#/components/responses/NoAutenticado"
+        "403":
+          $ref: "./00-common.yaml#/components/responses/CsrfInvalido"
+        "404":
+          $ref: "./00-common.yaml#/components/responses/NoEncontrado"
+        "422":
+          $ref: "./00-common.yaml#/components/responses/Invalido"
+
+    delete:
+      tags: [Inscripciones]
+      operationId: eliminarInscripcion
+      summary: Eliminar inscripción
+      description: |
+        Elimina la inscripción del alumno en la asignación indicada.
+
+        No elimina automáticamente el registro del alumno.
+
+        Si existen evaluaciones, notas, recuperatorios o registros
+        académicos asociados a la inscripción, responde 409.
+
+        La operación debe ejecutarse dentro de una transacción.
+      parameters:
+        - $ref: "./00-common.yaml#/components/parameters/CsrfToken"
+      responses:
+        "204":
+          description: Inscripción eliminada.
+        "401":
+          $ref: "./00-common.yaml#/components/responses/NoAutenticado"
+        "403":
+          $ref: "./00-common.yaml#/components/responses/CsrfInvalido"
+        "404":
+          $ref: "./00-common.yaml#/components/responses/NoEncontrado"
+        "409":
+          description: La inscripción tiene información académica asociada.
+          content:
+            application/json:
+              schema:
+                $ref: "./00-common.yaml#/components/schemas/Error"
+
+  /alumnos/{alumnoId}:
+    parameters:
+      - name: alumnoId
+        in: path
+        required: true
+        schema:
+          $ref: "./00-common.yaml#/components/schemas/Id"
+
+    get:
+      tags: [Alumnos]
+      operationId: obtenerAlumno
+      summary: Obtener alumno
+      description: |
+        Devuelve los datos personales y las asignaciones en las que
+        está inscripto el alumno.
+
+        El alumno debe pertenecer al docente autenticado.
+      responses:
+        "200":
+          description: Alumno encontrado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlumnoDetalle"
+        "401":
+          $ref: "./00-common.yaml#/components/responses/NoAutenticado"
+        "404":
+          $ref: "./00-common.yaml#/components/responses/NoEncontrado"
+
+    delete:
+      tags: [Alumnos]
+      operationId: eliminarAlumno
+      summary: Eliminar alumno
+      description: |
+        Elimina definitivamente un alumno.
+
+        Solo se permite si no tiene inscripciones asociadas.
+
+        Si tiene al menos una inscripción, responde 409.
+
+        La operación debe ejecutarse dentro de una transacción.
+      parameters:
+        - $ref: "./00-common.yaml#/components/parameters/CsrfToken"
+      responses:
+        "204":
+          description: Alumno eliminado.
+        "401":
+          $ref: "./00-common.yaml#/components/responses/NoAutenticado"
+        "403":
+          $ref: "./00-common.yaml#/components/responses/CsrfInvalido"
+        "404":
+          $ref: "./00-common.yaml#/components/responses/NoEncontrado"
+        "409":
+          description: El alumno tiene inscripciones asociadas.
+          content:
+            application/json:
+              schema:
+                $ref: "./00-common.yaml#/components/schemas/Error"
+
+components:
+  securitySchemes:
+    cookieAuth:
+      $ref: "./00-common.yaml#/components/securitySchemes/cookieAuth"
+
+  schemas:
+    Alumno:
+      type: object
+      required:
+        - id
+        - apellido
+        - nombre
+        - creado_en
+        - actualizado_en
+      properties:
+        id:
+          $ref: "./00-common.yaml#/components/schemas/Id"
+
+        apellido:
+          type: string
+          minLength: 1
+          maxLength: 100
+
+        nombre:
+          type: string
+          minLength: 1
+          maxLength: 100
+
+        creado_en:
+          type: string
+          format: date-time
+
+        actualizado_en:
+          type: string
+          format: date-time
+
+    AlumnoCrear:
+      type: object
+      additionalProperties: false
+      required:
+        - apellido
+        - nombre
+      properties:
+        apellido:
+          type: string
+          minLength: 1
+          maxLength: 100
+
+        nombre:
+          type: string
+          minLength: 1
+          maxLength: 100
+
+    AlumnoActualizar:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        apellido:
+          type: string
+          minLength: 1
+          maxLength: 100
+
+        nombre:
+          type: string
+          minLength: 1
+          maxLength: 100
+
+    AlumnoInscripto:
+      type: object
+      required:
+        - inscripcion_id
+        - alumno
+        - curso_id
+        - creado_en
+      properties:
+        inscripcion_id:
+          $ref: "./00-common.yaml#/components/schemas/Id"
+
+        alumno:
+          $ref: "#/components/schemas/Alumno"
+
+        curso_id:
+          $ref: "./00-common.yaml#/components/schemas/Id"
+
+        creado_en:
+          type: string
+          format: date-time
+
+    AlumnoDetalle:
+      type: object
+      required:
+        - alumno
+        - inscripciones
+      properties:
+        alumno:
+          $ref: "#/components/schemas/Alumno"
+
+        inscripciones:
+          type: array
+          items:
+            type: object
+            required:
+              - inscripcion_id
+              - curso_id
+              - escuela
+              - nombre_curso
+              - materia
+              - anio_lectivo
+            properties:
+              inscripcion_id:
+                $ref: "./00-common.yaml#/components/schemas/Id"
+
+              curso_id:
+                $ref: "./00-common.yaml#/components/schemas/Id"
+
+              escuela:
+                type: string
+
+              nombre_curso:
+                type: string
+
+              materia:
+                type: string
+
+              anio_lectivo:
+                type: integer

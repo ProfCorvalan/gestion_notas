@@ -1,0 +1,696 @@
+# =====================================================================
+# PASO 09 · INTENSIFICACIÓN, RESULTADO CUATRIMESTRAL Y RITE FINAL
+# ---------------------------------------------------------------------
+# OBJETIVO
+#   Gestionar las notas de intensificación, calcular el resultado
+#   cuatrimestral y consolidar el RITE anual.
+#
+# REQUIERE
+#   Paso 00: convenciones generales.
+#   Paso 03: cursos.
+#   Paso 04: alumnos.
+#   Paso 05: evaluaciones.
+#   Paso 06: notas.
+#   Paso 07: cálculos.
+#   Paso 08: gestión cuatrimestral y RITE.
+#
+# STACK
+#   Backend: Node.js + Express.
+#   Base de datos: MySQL 8.
+#
+# =====================================================================
+
+openapi: 3.0.3
+
+info:
+  title: GestionApp API - Intensificación y RITE final
+  version: 1.0.0
+  description: |
+    Gestión de intensificación y consolidación del RITE anual.
+
+    TABLA intensificacion:
+
+      intensificacion
+      ---------------
+      id              BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY
+      inscripcion_id  BIGINT UNSIGNED NOT NULL
+      cuatrimestre    TINYINT UNSIGNED NOT NULL
+      nota            TINYINT UNSIGNED NULL
+      creado_en       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+      actualizado_en  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+                      ON UPDATE CURRENT_TIMESTAMP
+
+      FOREIGN KEY (inscripcion_id)
+        REFERENCES inscripcion(id)
+        ON DELETE RESTRICT
+
+      UNIQUE KEY uq_intensificacion_inscripcion (
+        inscripcion_id,
+        cuatrimestre
+      )
+
+    TABLA rite_anual:
+
+      rite_anual
+      ----------
+      id              BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY
+      inscripcion_id  BIGINT UNSIGNED NOT NULL UNIQUE
+      estado          ENUM('TEA', 'TEP', 'TED') NULL
+      origen          ENUM('automatico', 'manual') NOT NULL
+      actualizado_en  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+                      ON UPDATE CURRENT_TIMESTAMP
+
+      FOREIGN KEY (inscripcion_id)
+        REFERENCES inscripcion(id)
+        ON DELETE RESTRICT
+
+    TABLA auditoria_rite_anual:
+
+      auditoria_rite_anual
+      --------------------
+      id              BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY
+      inscripcion_id  BIGINT UNSIGNED NOT NULL
+      usuario_id      BIGINT UNSIGNED NOT NULL
+      accion          ENUM('modificacion', 'reapertura') NOT NULL
+      estado_anterior ENUM('TEA', 'TEP', 'TED') NULL
+      estado_nuevo    ENUM('TEA', 'TEP', 'TED') NULL
+      motivo          VARCHAR(500) NULL
+      creado_en       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+
+      FOREIGN KEY (inscripcion_id)
+        REFERENCES inscripcion(id)
+        ON DELETE RESTRICT
+
+      FOREIGN KEY (usuario_id)
+        REFERENCES usuario(id)
+        ON DELETE RESTRICT
+
+      INDEX idx_auditoria_rite_inscripcion (
+        inscripcion_id,
+        creado_en
+      )
+
+    REGLAS DE INTENSIFICACIÓN:
+
+      - Cada alumno puede tener una nota de intensificación por
+        cuatrimestre.
+      - La nota es entera de 1 a 10.
+      - NULL significa que no existe nota cargada.
+      - La intensificación pertenece al cuatrimestre correspondiente.
+      - No se modifica una intensificación de un cuatrimestre cerrado,
+        salvo que el docente lo reabra previamente.
+
+    RESULTADO CUATRIMESTRAL:
+
+      - Se calcula a partir del promedio de las notas efectivas.
+      - La intensificación no se incorpora automáticamente al promedio.
+      - La nota de intensificación se muestra como dato independiente.
+      - Si no existen notas efectivas calificadas, el promedio es NULL.
+
+    RITE ANUAL:
+
+      - Se obtiene a partir de los resultados de ambos cuatrimestres.
+      - El sistema puede mostrar una propuesta calculada.
+      - El estado definitivo debe ser confirmado o corregido por
+        el docente.
+      - TED nunca se asigna automáticamente.
+      - El docente puede modificar manualmente TEA, TEP o TED.
+      - El cierre anual bloquea modificaciones.
+      - La reapertura anual es manual y requiere motivo.
+      - Toda modificación y reapertura queda registrada en auditoría.
+
+servers:
+  - url: /api/v1
+
+security:
+  - cookieAuth: []
+
+tags:
+  - name: Intensificación
+  - name: Resultado cuatrimestral
+  - name: RITE anual
+  - name: Auditoría anual
+
+paths:
+  /inscripciones/{inscripcionId}/intensificacion/{cuatrimestre}:
+    parameters:
+      - $ref: "./00-common.yaml#/components/parameters/InscripcionId"
+      - name: cuatrimestre
+        in: path
+        required: true
+        schema:
+          $ref: "./00-common.yaml#/components/schemas/Cuatrimestre"
+
+    get:
+      tags: [Intensificación]
+      operationId: obtenerIntensificacion
+      summary: Consultar nota de intensificación
+      description: |
+        Devuelve la nota de intensificación del alumno.
+
+        Si no existe una nota cargada, devuelve valor NULL.
+      responses:
+        "200":
+          description: Nota de intensificación.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Intensificacion"
+        "401":
+          $ref: "./00-common.yaml#/components/responses/NoAutenticado"
+        "404":
+          $ref: "./00-common.yaml#/components/responses/NoEncontrado"
+
+    put:
+      tags: [Intensificación]
+      operationId: guardarIntensificacion
+      summary: Guardar nota de intensificación
+      description: |
+        Crea o actualiza la nota de intensificación.
+
+        La nota debe ser un entero entre 1 y 10.
+
+        El cuatrimestre debe estar abierto.
+
+        Para quitar una nota cargada, se utiliza DELETE.
+      parameters:
+        - $ref: "./00-common.yaml#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [nota]
+              properties:
+                nota:
+                  type: integer
+                  minimum: 1
+                  maximum: 10
+      responses:
+        "200":
+          description: Nota guardada.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Intensificacion"
+        "401":
+          $ref: "./00-common.yaml#/components/responses/NoAutenticado"
+        "403":
+          description: CSRF inválido o cuatrimestre cerrado.
+          content:
+            application/json:
+              schema:
+                $ref: "./00-common.yaml#/components/schemas/Error"
+        "404":
+          $ref: "./00-common.yaml#/components/responses/NoEncontrado"
+        "422":
+          $ref: "./00-common.yaml#/components/responses/Invalido"
+
+    delete:
+      tags: [Intensificación]
+      operationId: eliminarIntensificacion
+      summary: Eliminar nota de intensificación
+      description: |
+        Elimina la nota de intensificación cargada.
+
+        El cuatrimestre debe estar abierto.
+      parameters:
+        - $ref: "./00-common.yaml#/components/parameters/CsrfToken"
+      responses:
+        "204":
+          description: Nota eliminada.
+        "401":
+          $ref: "./00-common.yaml#/components/responses/NoAutenticado"
+        "403":
+          description: CSRF inválido o cuatrimestre cerrado.
+          content:
+            application/json:
+              schema:
+                $ref: "./00-common.yaml#/components/schemas/Error"
+        "404":
+          $ref: "./00-common.yaml#/components/responses/NoEncontrado"
+
+  /cursos/{cursoId}/cuatrimestres/{cuatrimestre}/resultados-finales:
+    parameters:
+      - $ref: "./00-common.yaml#/components/parameters/CursoId"
+      - name: cuatrimestre
+        in: path
+        required: true
+        schema:
+          $ref: "./00-common.yaml#/components/schemas/Cuatrimestre"
+
+    get:
+      tags: [Resultado cuatrimestral]
+      operationId: listarResultadosFinalesCuatrimestre
+      summary: Consultar resultados finales del cuatrimestre
+      description: |
+        Devuelve los resultados de todos los alumnos del curso.
+
+        Incluye:
+          - Notas efectivas.
+          - Promedio.
+          - Nota de intensificación.
+          - Estado RITE del cuatrimestre.
+          - Estado de aprobación según promedio.
+
+        La intensificación se muestra separadamente y no modifica
+        el promedio de evaluaciones.
+
+        El resultado se calcula en tiempo de consulta.
+      responses:
+        "200":
+          description: Resultados finales.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ResultadoFinalCuatrimestral"
+        "401":
+          $ref: "./00-common.yaml#/components/responses/NoAutenticado"
+        "404":
+          $ref: "./00-common.yaml#/components/responses/NoEncontrado"
+
+  /cursos/{cursoId}/rite-anual:
+    parameters:
+      - $ref: "./00-common.yaml#/components/parameters/CursoId"
+
+    get:
+      tags: [RITE anual]
+      operationId: listarRiteAnual
+      summary: Consultar RITE anual
+      description: |
+        Devuelve los resultados de ambos cuatrimestres y el estado
+        RITE anual de cada alumno.
+
+        El sistema muestra una propuesta calculada, pero el estado
+        definitivo debe ser confirmado o corregido por el docente.
+
+        TED nunca se asigna automáticamente.
+
+        Si no hay información suficiente para proponer un estado,
+        la propuesta es NULL.
+      responses:
+        "200":
+          description: RITE anual de los alumnos.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/RiteAnualAlumno"
+        "401":
+          $ref: "./00-common.yaml#/components/responses/NoAutenticado"
+        "404":
+          $ref: "./00-common.yaml#/components/responses/NoEncontrado"
+
+  /inscripciones/{inscripcionId}/rite-anual:
+    parameters:
+      - $ref: "./00-common.yaml#/components/parameters/InscripcionId"
+
+    put:
+      tags: [RITE anual]
+      operationId: modificarRiteAnual
+      summary: Confirmar o corregir RITE anual
+      description: |
+        Permite al docente asignar manualmente el estado definitivo
+        del RITE anual.
+
+        Valores permitidos:
+          - TEA.
+          - TEP.
+          - TED.
+
+        El origen se registra como manual.
+
+        El sistema conserva el estado anterior y registra la
+        modificación en auditoría.
+
+        No se permiten modificaciones después del cierre anual,
+        salvo reapertura.
+      parameters:
+        - $ref: "./00-common.yaml#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [estado]
+              properties:
+                estado:
+                  $ref: "./00-common.yaml#/components/schemas/Rite"
+                motivo:
+                  type: string
+                  maxLength: 500
+      responses:
+        "200":
+          description: RITE anual actualizado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RiteAnualAlumno"
+        "401":
+          $ref: "./00-common.yaml#/components/responses/NoAutenticado"
+        "403":
+          $ref: "./00-common.yaml#/components/responses/CsrfInvalido"
+        "404":
+          $ref: "./00-common.yaml#/components/responses/NoEncontrado"
+        "409":
+          description: El RITE anual está cerrado.
+          content:
+            application/json:
+              schema:
+                $ref: "./00-common.yaml#/components/schemas/Error"
+        "422":
+          $ref: "./00-common.yaml#/components/responses/Invalido"
+
+  /cursos/{cursoId}/rite-anual/cerrar:
+    parameters:
+      - $ref: "./00-common.yaml#/components/parameters/CursoId"
+
+    post:
+      tags: [RITE anual]
+      operationId: cerrarRiteAnual
+      summary: Cerrar RITE anual
+      description: |
+        Cierra el RITE anual del curso.
+
+        Antes de cerrar, el servidor verifica que todos los alumnos
+        tengan un estado RITE anual definitivo.
+
+        El cierre bloquea modificaciones del RITE anual.
+
+        La operación se ejecuta dentro de una transacción.
+      parameters:
+        - $ref: "./00-common.yaml#/components/parameters/CsrfToken"
+      responses:
+        "200":
+          description: RITE anual cerrado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CierreRiteAnual"
+        "401":
+          $ref: "./00-common.yaml#/components/responses/NoAutenticado"
+        "403":
+          $ref: "./00-common.yaml#/components/responses/CsrfInvalido"
+        "404":
+          $ref: "./00-common.yaml#/components/responses/NoEncontrado"
+        "409":
+          description: Existen alumnos sin RITE definitivo o ya está cerrado.
+          content:
+            application/json:
+              schema:
+                $ref: "./00-common.yaml#/components/schemas/Error"
+
+  /cursos/{cursoId}/rite-anual/reabrir:
+    parameters:
+      - $ref: "./00-common.yaml#/components/parameters/CursoId"
+
+    post:
+      tags: [RITE anual]
+      operationId: reabrirRiteAnual
+      summary: Reabrir RITE anual
+      description: |
+        Reabre manualmente el RITE anual del curso.
+
+        Requiere un motivo obligatorio.
+
+        La reapertura queda registrada en auditoría.
+
+        Los estados RITE existentes se conservan.
+      parameters:
+        - $ref: "./00-common.yaml#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [motivo]
+              properties:
+                motivo:
+                  type: string
+                  minLength: 5
+                  maxLength: 500
+      responses:
+        "200":
+          description: RITE anual reabierto.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CierreRiteAnual"
+        "401":
+          $ref: "./00-common.yaml#/components/responses/NoAutenticado"
+        "403":
+          $ref: "./00-common.yaml#/components/responses/CsrfInvalido"
+        "404":
+          $ref: "./00-common.yaml#/components/responses/NoEncontrado"
+        "409":
+          description: El RITE anual ya está abierto.
+          content:
+            application/json:
+              schema:
+                $ref: "./00-common.yaml#/components/schemas/Error"
+        "422":
+          $ref: "./00-common.yaml#/components/responses/Invalido"
+
+  /inscripciones/{inscripcionId}/rite-anual/auditoria:
+    parameters:
+      - $ref: "./00-common.yaml#/components/parameters/InscripcionId"
+
+    get:
+      tags: [Auditoría anual]
+      operationId: listarAuditoriaRiteAnual
+      summary: Consultar auditoría del RITE anual
+      description: |
+        Devuelve el historial de modificaciones y reaperturas del RITE
+        anual del alumno.
+
+        Orden cronológico descendente.
+      responses:
+        "200":
+          description: Historial de auditoría.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AuditoriaRiteAnual"
+        "401":
+          $ref: "./00-common.yaml#/components/responses/NoAutenticado"
+        "404":
+          $ref: "./00-common.yaml#/components/responses/NoEncontrado"
+
+components:
+  securitySchemes:
+    cookieAuth:
+      $ref: "./00-common.yaml#/components/securitySchemes/cookieAuth"
+
+  schemas:
+    Intensificacion:
+      type: object
+      required:
+        - inscripcion_id
+        - cuatrimestre
+        - nota
+      properties:
+        inscripcion_id:
+          $ref: "./00-common.yaml#/components/schemas/Id"
+
+        cuatrimestre:
+          $ref: "./00-common.yaml#/components/schemas/Cuatrimestre"
+
+        nota:
+          type: integer
+          minimum: 1
+          maximum: 10
+          nullable: true
+
+    ResultadoFinalCuatrimestral:
+      type: object
+      required:
+        - inscripcion_id
+        - apellido
+        - nombre
+        - cuatrimestre
+        - promedio
+        - intensificacion
+        - rite
+      properties:
+        inscripcion_id:
+          $ref: "./00-common.yaml#/components/schemas/Id"
+
+        apellido:
+          type: string
+
+        nombre:
+          type: string
+
+        cuatrimestre:
+          $ref: "./00-common.yaml#/components/schemas/Cuatrimestre"
+
+        promedio:
+          type: number
+          minimum: 1
+          maximum: 10
+          multipleOf: 0.01
+          nullable: true
+
+        intensificacion:
+          type: integer
+          minimum: 1
+          maximum: 10
+          nullable: true
+
+        rite:
+          type: string
+          enum:
+            - TEA
+            - TEP
+            - TED
+          nullable: true
+
+    RiteAnualAlumno:
+      type: object
+      required:
+        - inscripcion_id
+        - apellido
+        - nombre
+        - promedio_cuatrimestre_1
+        - promedio_cuatrimestre_2
+        - propuesta
+        - estado
+        - origen
+      properties:
+        inscripcion_id:
+          $ref: "./00-common.yaml#/components/schemas/Id"
+
+        apellido:
+          type: string
+
+        nombre:
+          type: string
+
+        promedio_cuatrimestre_1:
+          type: number
+          minimum: 1
+          maximum: 10
+          multipleOf: 0.01
+          nullable: true
+
+        promedio_cuatrimestre_2:
+          type: number
+          minimum: 1
+          maximum: 10
+          multipleOf: 0.01
+          nullable: true
+
+        propuesta:
+          type: string
+          enum:
+            - TEA
+            - TEP
+          nullable: true
+          description: |
+            Propuesta de estado calculada por el sistema.
+            No incluye TED.
+
+        estado:
+          type: string
+          enum:
+            - TEA
+            - TEP
+            - TED
+          nullable: true
+          description: Estado definitivo confirmado por el docente.
+
+        origen:
+          type: string
+          enum:
+            - automatico
+            - manual
+          nullable: true
+
+    CierreRiteAnual:
+      type: object
+      required:
+        - curso_id
+        - estado
+        - cerrado_en
+      properties:
+        curso_id:
+          $ref: "./00-common.yaml#/components/schemas/Id"
+
+        estado:
+          type: string
+          enum:
+            - abierto
+            - cerrado
+
+        cerrado_en:
+          type: string
+          format: date-time
+          nullable: true
+
+    AuditoriaRiteAnual:
+      type: object
+      required:
+        - id
+        - inscripcion_id
+        - usuario_id
+        - accion
+        - estado_anterior
+        - estado_nuevo
+        - motivo
+        - creado_en
+      properties:
+        id:
+          $ref: "./00-common.yaml#/components/schemas/Id"
+
+        inscripcion_id:
+          $ref: "./00-common.yaml#/components/schemas/Id"
+
+        usuario_id:
+          $ref: "./00-common.yaml#/components/schemas/Id"
+
+        accion:
+          type: string
+          enum:
+            - modificacion
+            - reapertura
+
+        estado_anterior:
+          type: string
+          enum: [TEA, TEP, TED]
+          nullable: true
+
+        estado_nuevo:
+          type: string
+          enum: [TEA, TEP, TED]
+          nullable: true
+
+        motivo:
+          type: string
+          nullable: true
+
+        creado_en:
+          type: string
+          format: date-time

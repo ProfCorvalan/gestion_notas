@@ -1,0 +1,537 @@
+# =====================================================================
+# PASO 08 · GESTIÓN CUATRIMESTRAL Y CIERRE
+# ---------------------------------------------------------------------
+# OBJETIVO
+#   Gestionar la apertura y cierre de los cuatrimestres de cada curso.
+#
+# REQUIERE
+#   Paso 00: convenciones generales.
+#   Paso 03: cursos.
+#   Paso 04: alumnos.
+#   Paso 05: evaluaciones.
+#   Paso 06: notas.
+#   Paso 07: cálculos académicos.
+#
+# STACK
+#   Backend: Node.js + Express.
+#   Base de datos: MySQL 8.
+#
+# =====================================================================
+
+openapi: 3.0.3
+
+info:
+  title: GestionApp API - Gestión cuatrimestral
+  version: 1.0.0
+  description: |
+    Gestión del estado de los cuatrimestres y cierre académico.
+
+    TABLA cuatrimestre_estado:
+
+      cuatrimestre_estado
+      -------------------
+      id              BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY
+      curso_id        BIGINT UNSIGNED NOT NULL
+      cuatrimestre    TINYINT UNSIGNED NOT NULL
+      estado          ENUM('abierto', 'cerrado') NOT NULL
+      cerrado_en      DATETIME NULL
+      creado_en       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+      actualizado_en  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+                      ON UPDATE CURRENT_TIMESTAMP
+
+      FOREIGN KEY (curso_id)
+        REFERENCES curso(id)
+        ON DELETE RESTRICT
+
+      UNIQUE KEY uq_cuatrimestre_curso (
+        curso_id,
+        cuatrimestre
+      )
+
+    TABLA rite:
+
+      rite
+      ----
+      id              BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY
+      inscripcion_id  BIGINT UNSIGNED NOT NULL
+      cuatrimestre    TINYINT UNSIGNED NOT NULL
+      estado          ENUM('TEA', 'TEP', 'TED') NOT NULL
+      origen          ENUM('automatico', 'manual') NOT NULL
+      actualizado_en  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+                      ON UPDATE CURRENT_TIMESTAMP
+
+      FOREIGN KEY (inscripcion_id)
+        REFERENCES inscripcion(id)
+        ON DELETE RESTRICT
+
+      UNIQUE KEY uq_rite_inscripcion_cuatri (
+        inscripcion_id,
+        cuatrimestre
+      )
+
+    TABLA auditoria_cuatrimestre:
+
+      auditoria_cuatrimestre
+      ----------------------
+      id              BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY
+      curso_id        BIGINT UNSIGNED NOT NULL
+      cuatrimestre    TINYINT UNSIGNED NOT NULL
+      usuario_id      BIGINT UNSIGNED NOT NULL
+      accion          ENUM('cierre', 'reapertura') NOT NULL
+      motivo          VARCHAR(500) NULL
+      creado_en       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+
+      FOREIGN KEY (curso_id)
+        REFERENCES curso(id)
+        ON DELETE RESTRICT
+
+      FOREIGN KEY (usuario_id)
+        REFERENCES usuario(id)
+        ON DELETE RESTRICT
+
+      INDEX idx_auditoria_curso_cuatri (
+        curso_id,
+        cuatrimestre,
+        creado_en
+      )
+
+    REGLAS DE CIERRE:
+
+      - Cada curso tiene dos cuatrimestres independientes.
+      - Un cuatrimestre comienza abierto.
+      - El docente puede cerrar manualmente un cuatrimestre.
+      - Al cerrar, se calculan los promedios y estados académicos.
+      - TEA se asigna cuando promedio > 6.50.
+      - TEP se asigna cuando promedio <= 6.50.
+      - TED nunca se asigna automáticamente.
+      - TED solamente puede ser asignado manualmente por el docente.
+      - Si no existen notas efectivas calificadas, el promedio es NULL.
+      - Un promedio NULL no genera asignación automática de TEA o TEP.
+      - El docente puede modificar manualmente el RITE.
+      - El docente puede quitar una intervención manual para volver
+        al cálculo automático cuando corresponda.
+      - El cierre bloquea modificaciones de evaluaciones y notas.
+      - La reapertura es manual y requiere motivo.
+      - Cada cierre y reapertura queda registrado en auditoría.
+
+    REGLAS DE REAPERTURA:
+
+      - Al reabrir, se habilitan nuevamente las modificaciones.
+      - Las notas y evaluaciones existentes se conservan.
+      - Los estados automáticos se recalculan al volver a cerrar.
+      - Las intervenciones manuales de RITE se conservan hasta que
+        el docente las modifique o quite expresamente.
+      - Toda reapertura genera un registro de auditoría.
+
+servers:
+  - url: /api/v1
+
+security:
+  - cookieAuth: []
+
+tags:
+  - name: Cuatrimestres
+  - name: RITE
+  - name: Auditoría
+
+paths:
+  /cursos/{cursoId}/cuatrimestres:
+    parameters:
+      - $ref: "./00-common.yaml#/components/parameters/CursoId"
+
+    get:
+      tags: [Cuatrimestres]
+      operationId: listarCuatrimestres
+      summary: Consultar estado de cuatrimestres
+      description: |
+        Devuelve el estado de ambos cuatrimestres del curso.
+
+        Si un cuatrimestre todavía no tiene registro de estado,
+        se considera abierto.
+      responses:
+        "200":
+          description: Estados de cuatrimestres.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    type: array
+                    minItems: 2
+                    maxItems: 2
+                    items:
+                      $ref: "#/components/schemas/CuatrimestreEstado"
+        "401":
+          $ref: "./00-common.yaml#/components/responses/NoAutenticado"
+        "404":
+          $ref: "./00-common.yaml#/components/responses/NoEncontrado"
+
+  /cursos/{cursoId}/cuatrimestres/{cuatrimestre}/cerrar:
+    parameters:
+      - $ref: "./00-common.yaml#/components/parameters/CursoId"
+      - name: cuatrimestre
+        in: path
+        required: true
+        schema:
+          $ref: "./00-common.yaml#/components/schemas/Cuatrimestre"
+
+    post:
+      tags: [Cuatrimestres]
+      operationId: cerrarCuatrimestre
+      summary: Cerrar cuatrimestre
+      description: |
+        Cierra el cuatrimestre indicado.
+
+        La operación debe ejecutarse dentro de una transacción.
+
+        El servidor:
+          1. Verifica que el curso pertenezca al docente.
+          2. Verifica que el cuatrimestre esté abierto.
+          3. Calcula los resultados de todos los alumnos.
+          4. Asigna TEA cuando promedio > 6.50.
+          5. Asigna TEP cuando promedio <= 6.50.
+          6. No asigna TEA ni TEP si el promedio es NULL.
+          7. Conserva las intervenciones manuales existentes.
+          8. Marca el cuatrimestre como cerrado.
+          9. Registra la acción en auditoría.
+
+        TED nunca se asigna automáticamente.
+
+        El cierre bloquea las modificaciones de evaluaciones y notas.
+      parameters:
+        - $ref: "./00-common.yaml#/components/parameters/CsrfToken"
+      responses:
+        "200":
+          description: Cuatrimestre cerrado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CuatrimestreEstado"
+        "401":
+          $ref: "./00-common.yaml#/components/responses/NoAutenticado"
+        "403":
+          $ref: "./00-common.yaml#/components/responses/CsrfInvalido"
+        "404":
+          $ref: "./00-common.yaml#/components/responses/NoEncontrado"
+        "409":
+          description: El cuatrimestre ya está cerrado.
+          content:
+            application/json:
+              schema:
+                $ref: "./00-common.yaml#/components/schemas/Error"
+
+  /cursos/{cursoId}/cuatrimestres/{cuatrimestre}/reabrir:
+    parameters:
+      - $ref: "./00-common.yaml#/components/parameters/CursoId"
+      - name: cuatrimestre
+        in: path
+        required: true
+        schema:
+          $ref: "./00-common.yaml#/components/schemas/Cuatrimestre"
+
+    post:
+      tags: [Cuatrimestres]
+      operationId: reabrirCuatrimestre
+      summary: Reabrir cuatrimestre
+      description: |
+        Reabre manualmente un cuatrimestre cerrado.
+
+        Requiere un motivo obligatorio.
+
+        La operación debe ejecutarse dentro de una transacción.
+
+        El servidor:
+          1. Verifica que el curso pertenezca al docente.
+          2. Verifica que el cuatrimestre esté cerrado.
+          3. Cambia su estado a abierto.
+          4. Conserva los registros RITE existentes.
+          5. Registra la reapertura y su motivo en auditoría.
+
+        Al reabrir, se habilitan nuevamente las modificaciones
+        de evaluaciones y notas.
+      parameters:
+        - $ref: "./00-common.yaml#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [motivo]
+              properties:
+                motivo:
+                  type: string
+                  minLength: 5
+                  maxLength: 500
+      responses:
+        "200":
+          description: Cuatrimestre reabierto.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CuatrimestreEstado"
+        "401":
+          $ref: "./00-common.yaml#/components/responses/NoAutenticado"
+        "403":
+          $ref: "./00-common.yaml#/components/responses/CsrfInvalido"
+        "404":
+          $ref: "./00-common.yaml#/components/responses/NoEncontrado"
+        "409":
+          description: El cuatrimestre ya está abierto.
+          content:
+            application/json:
+              schema:
+                $ref: "./00-common.yaml#/components/schemas/Error"
+        "422":
+          $ref: "./00-common.yaml#/components/responses/Invalido"
+
+  /inscripciones/{inscripcionId}/cuatrimestres/{cuatrimestre}/rite:
+    parameters:
+      - $ref: "./00-common.yaml#/components/parameters/InscripcionId"
+      - name: cuatrimestre
+        in: path
+        required: true
+        schema:
+          $ref: "./00-common.yaml#/components/schemas/Cuatrimestre"
+
+    get:
+      tags: [RITE]
+      operationId: obtenerRite
+      summary: Consultar RITE de un alumno
+      description: |
+        Devuelve el estado RITE del alumno para el cuatrimestre indicado.
+
+        Incluye:
+          - Estado asignado.
+          - Origen de la asignación.
+          - Promedio calculado.
+
+        Si todavía no existe un registro RITE, devuelve el estado
+        calculado cuando haya promedio válido.
+      responses:
+        "200":
+          description: RITE del alumno.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RiteResultado"
+        "401":
+          $ref: "./00-common.yaml#/components/responses/NoAutenticado"
+        "404":
+          $ref: "./00-common.yaml#/components/responses/NoEncontrado"
+
+    put:
+      tags: [RITE]
+      operationId: modificarRite
+      summary: Modificar manualmente RITE
+      description: |
+        Permite al docente asignar manualmente TEA, TEP o TED.
+
+        El cambio se registra con origen manual.
+
+        TED solo puede asignarse mediante esta operación.
+
+        La intervención manual prevalece sobre el cálculo automático
+        durante los cierres posteriores, hasta que el docente la quite.
+      parameters:
+        - $ref: "./00-common.yaml#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [estado]
+              properties:
+                estado:
+                  $ref: "./00-common.yaml#/components/schemas/Rite"
+      responses:
+        "200":
+          description: RITE actualizado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RiteResultado"
+        "401":
+          $ref: "./00-common.yaml#/components/responses/NoAutenticado"
+        "403":
+          $ref: "./00-common.yaml#/components/responses/CsrfInvalido"
+        "404":
+          $ref: "./00-common.yaml#/components/responses/NoEncontrado"
+        "422":
+          $ref: "./00-common.yaml#/components/responses/Invalido"
+
+    delete:
+      tags: [RITE]
+      operationId: quitarRiteManual
+      summary: Quitar intervención manual del RITE
+      description: |
+        Elimina la intervención manual del docente.
+
+        El RITE vuelve a obtenerse del cálculo automático cuando
+        exista un promedio válido.
+
+        Si el promedio es NULL, no se asigna TEA ni TEP.
+
+        TED deja de estar asignado al quitar la intervención manual.
+      parameters:
+        - $ref: "./00-common.yaml#/components/parameters/CsrfToken"
+      responses:
+        "204":
+          description: Intervención manual eliminada.
+        "401":
+          $ref: "./00-common.yaml#/components/responses/NoAutenticado"
+        "403":
+          $ref: "./00-common.yaml#/components/responses/CsrfInvalido"
+        "404":
+          $ref: "./00-common.yaml#/components/responses/NoEncontrado"
+
+  /cursos/{cursoId}/cuatrimestres/{cuatrimestre}/auditoria:
+    parameters:
+      - $ref: "./00-common.yaml#/components/parameters/CursoId"
+      - name: cuatrimestre
+        in: path
+        required: true
+        schema:
+          $ref: "./00-common.yaml#/components/schemas/Cuatrimestre"
+
+    get:
+      tags: [Auditoría]
+      operationId: listarAuditoriaCuatrimestre
+      summary: Consultar auditoría de cuatrimestre
+      description: |
+        Devuelve el historial de cierres y reaperturas.
+
+        Orden cronológico descendente.
+
+        Cada registro incluye:
+          - Acción.
+          - Fecha y hora.
+          - Usuario responsable.
+          - Motivo, cuando corresponda.
+      responses:
+        "200":
+          description: Historial de auditoría.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AuditoriaCuatrimestre"
+        "401":
+          $ref: "./00-common.yaml#/components/responses/NoAutenticado"
+        "404":
+          $ref: "./00-common.yaml#/components/responses/NoEncontrado"
+
+components:
+  securitySchemes:
+    cookieAuth:
+      $ref: "./00-common.yaml#/components/securitySchemes/cookieAuth"
+
+  schemas:
+    CuatrimestreEstado:
+      type: object
+      required:
+        - curso_id
+        - cuatrimestre
+        - estado
+        - cerrado_en
+      properties:
+        curso_id:
+          $ref: "./00-common.yaml#/components/schemas/Id"
+
+        cuatrimestre:
+          $ref: "./00-common.yaml#/components/schemas/Cuatrimestre"
+
+        estado:
+          type: string
+          enum:
+            - abierto
+            - cerrado
+
+        cerrado_en:
+          type: string
+          format: date-time
+          nullable: true
+
+    RiteResultado:
+      type: object
+      required:
+        - inscripcion_id
+        - cuatrimestre
+        - promedio
+        - estado
+        - origen
+      properties:
+        inscripcion_id:
+          $ref: "./00-common.yaml#/components/schemas/Id"
+
+        cuatrimestre:
+          $ref: "./00-common.yaml#/components/schemas/Cuatrimestre"
+
+        promedio:
+          type: number
+          minimum: 1
+          maximum: 10
+          multipleOf: 0.01
+          nullable: true
+
+        estado:
+          type: string
+          enum:
+            - TEA
+            - TEP
+            - TED
+          nullable: true
+
+        origen:
+          type: string
+          enum:
+            - automatico
+            - manual
+          nullable: true
+
+    AuditoriaCuatrimestre:
+      type: object
+      required:
+        - id
+        - curso_id
+        - cuatrimestre
+        - usuario_id
+        - accion
+        - motivo
+        - creado_en
+      properties:
+        id:
+          $ref: "./00-common.yaml#/components/schemas/Id"
+
+        curso_id:
+          $ref: "./00-common.yaml#/components/schemas/Id"
+
+        cuatrimestre:
+          $ref: "./00-common.yaml#/components/schemas/Cuatrimestre"
+
+        usuario_id:
+          $ref: "./00-common.yaml#/components/schemas/Id"
+
+        accion:
+          type: string
+          enum:
+            - cierre
+            - reapertura
+
+        motivo:
+          type: string
+          nullable: true
+
+        creado_en:
+          type: string
+          format: date-time

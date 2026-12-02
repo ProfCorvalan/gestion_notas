@@ -1,0 +1,2352 @@
+# OpenAPI — Gestión de Notas API
+
+openapi: 3.1.0
+
+info:
+  title: Gestión de Notas API
+  version: 1.0.0
+  description: |
+    API REST para la gestión académica de docentes.
+
+    Permite administrar alumnos, cursos, inscripciones, evaluaciones,
+    calificaciones, intensificaciones y RITE.
+
+    Cada docente accede exclusivamente a sus propios datos.
+
+servers:
+  - url: http://localhost:3000/api
+    description: Servidor local de desarrollo
+
+tags:
+  - name: Autenticación
+    description: Registro, inicio de sesión y gestión de cuenta
+  - name: Cursos
+    description: Administración de cursos
+  - name: Alumnos
+    description: Administración de alumnos
+  - name: Inscripciones
+    description: Inscripción de alumnos en cursos
+  - name: Evaluaciones
+    description: Administración de evaluaciones
+  - name: Notas
+    description: Carga y consulta de calificaciones
+  - name: Cuatrimestres
+    description: Cierre y reapertura de cuatrimestres
+  - name: RITE
+    description: Registro de trayectoria educativa por cuatrimestre
+  - name: RITE anual
+    description: Registro de trayectoria educativa anual
+  - name: Intensificaciones
+    description: Gestión de intensificaciones
+
+security:
+  - BearerAuth: []
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Token JWT obtenido mediante el inicio de sesión.
+
+  schemas:
+    Id:
+      type: string
+      pattern: "^[1-9][0-9]*$"
+      description: Identificador BIGINT UNSIGNED serializado como string.
+
+    User:
+      type: object
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        email:
+          type: string
+          format: email
+      required:
+        - id
+        - email
+
+    Course:
+      type: object
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        escuela:
+          type: string
+          maxLength: 150
+        nombre_curso:
+          type: string
+          maxLength: 80
+        materia:
+          type: string
+          maxLength: 120
+        anio_lectivo:
+          type: integer
+          minimum: 2000
+          maximum: 2100
+        creado_en:
+          type: string
+          format: date-time
+      required:
+        - id
+        - escuela
+        - nombre_curso
+        - materia
+        - anio_lectivo
+        - creado_en
+
+    Student:
+      type: object
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        apellido:
+          type: string
+          maxLength: 100
+        nombre:
+          type: string
+          maxLength: 100
+        creado_en:
+          type: string
+          format: date-time
+      required:
+        - id
+        - apellido
+        - nombre
+
+    EnrolledCourse:
+      type: object
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        escuela:
+          type: string
+        nombre_curso:
+          type: string
+        materia:
+          type: string
+        anio_lectivo:
+          type: integer
+        fecha_inscripcion:
+          type: string
+          format: date-time
+      required:
+        - id
+        - escuela
+        - nombre_curso
+        - materia
+        - anio_lectivo
+        - fecha_inscripcion
+
+    EnrolledStudent:
+      type: object
+      properties:
+        inscripcion_id:
+          $ref: "#/components/schemas/Id"
+        id:
+          $ref: "#/components/schemas/Id"
+        apellido:
+          type: string
+        nombre:
+          type: string
+        fecha_inscripcion:
+          type: string
+          format: date-time
+      required:
+        - inscripcion_id
+        - id
+        - apellido
+        - nombre
+        - fecha_inscripcion
+
+    RiteStatus:
+      type: string
+      enum:
+        - TEA
+        - TEP
+        - TED
+
+    QuarterNumber:
+      type: integer
+      enum:
+        - 1
+        - 2
+
+    NoteState:
+      type: string
+      enum:
+        - calificada
+        - ausente
+        - sin_nota
+
+    Evaluation:
+      type: object
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        cuatrimestre:
+          $ref: "#/components/schemas/QuarterNumber"
+        titulo:
+          type: string
+          maxLength: 150
+        fecha:
+          type: string
+          format: date
+        orden:
+          type: integer
+          minimum: 1
+          maximum: 65535
+        tipo:
+          type: string
+          enum:
+            - original
+            - recuperatorio
+        evaluacion_base_id:
+          oneOf:
+            - $ref: "#/components/schemas/Id"
+            - type: "null"
+        creado_en:
+          type: string
+          format: date-time
+        curso_id:
+          $ref: "#/components/schemas/Id"
+      required:
+        - id
+        - cuatrimestre
+        - titulo
+        - fecha
+        - orden
+        - tipo
+        - evaluacion_base_id
+        - creado_en
+        - curso_id
+
+    Note:
+      type: object
+      properties:
+        inscripcion_id:
+          $ref: "#/components/schemas/Id"
+        alumno_id:
+          $ref: "#/components/schemas/Id"
+        apellido:
+          type: string
+        nombre:
+          type: string
+        estado:
+          $ref: "#/components/schemas/NoteState"
+        valor:
+          oneOf:
+            - type: number
+              minimum: 1
+              maximum: 10
+              multipleOf: 0.01
+            - type: "null"
+        nota_id:
+          oneOf:
+            - $ref: "#/components/schemas/Id"
+            - type: "null"
+      required:
+        - inscripcion_id
+        - alumno_id
+        - apellido
+        - nombre
+        - estado
+        - valor
+        - nota_id
+
+    Quarter:
+      type: object
+      properties:
+        cuatrimestre:
+          $ref: "#/components/schemas/QuarterNumber"
+        estado:
+          type: string
+          enum:
+            - abierto
+            - cerrado
+        cerrado_en:
+          type:
+            - string
+            - "null"
+          format: date-time
+      required:
+        - cuatrimestre
+        - estado
+        - cerrado_en
+
+    Rite:
+      type: object
+      properties:
+        inscripcion_id:
+          $ref: "#/components/schemas/Id"
+        alumno_id:
+          $ref: "#/components/schemas/Id"
+        apellido:
+          type: string
+        nombre:
+          type: string
+        rite:
+          oneOf:
+            - $ref: "#/components/schemas/RiteStatus"
+            - type: "null"
+        origen:
+          oneOf:
+            - type: string
+              enum:
+                - automatico
+                - manual
+            - type: "null"
+        nota_intensificacion:
+          oneOf:
+            - type: integer
+              minimum: 1
+              maximum: 10
+            - type: "null"
+        promedio:
+          oneOf:
+            - type: number
+              minimum: 1
+              maximum: 10
+              multipleOf: 0.01
+            - type: "null"
+      required:
+        - inscripcion_id
+        - alumno_id
+        - apellido
+        - nombre
+        - rite
+        - origen
+        - nota_intensificacion
+        - promedio
+
+    ManualRite:
+      type: object
+      properties:
+        inscripcion_id:
+          $ref: "#/components/schemas/Id"
+        cuatrimestre:
+          $ref: "#/components/schemas/QuarterNumber"
+        estado:
+          $ref: "#/components/schemas/RiteStatus"
+        origen:
+          type: string
+          const: manual
+      required:
+        - inscripcion_id
+        - cuatrimestre
+        - estado
+        - origen
+
+    AnnualRite:
+      type: object
+      properties:
+        inscripcion_id:
+          $ref: "#/components/schemas/Id"
+        alumno_id:
+          $ref: "#/components/schemas/Id"
+        apellido:
+          type: string
+        nombre:
+          type: string
+        rite:
+          oneOf:
+            - $ref: "#/components/schemas/RiteStatus"
+            - type: "null"
+        origen:
+          type:
+            - string
+            - "null"
+          enum:
+            - manual
+            - null
+        actualizado_en:
+          type:
+            - string
+            - "null"
+          format: date-time
+      required:
+        - inscripcion_id
+        - alumno_id
+        - apellido
+        - nombre
+        - rite
+        - origen
+        - actualizado_en
+
+    AnnualRiteAssignmentResult:
+      type: object
+      properties:
+        inscripcion_id:
+          $ref: "#/components/schemas/Id"
+        estado:
+          $ref: "#/components/schemas/RiteStatus"
+        origen:
+          type: string
+          const: manual
+      required:
+        - inscripcion_id
+        - estado
+        - origen
+
+    AnnualRiteCourseStatus:
+      type: object
+      properties:
+        curso_id:
+          $ref: "#/components/schemas/Id"
+        estado:
+          type: string
+          enum:
+            - abierto
+            - cerrado
+      required:
+        - curso_id
+        - estado
+
+    Intensification:
+      type: object
+      properties:
+        inscripcion_id:
+          $ref: "#/components/schemas/Id"
+        alumno_id:
+          $ref: "#/components/schemas/Id"
+        apellido:
+          type: string
+        nombre:
+          type: string
+        rite:
+          oneOf:
+            - $ref: "#/components/schemas/RiteStatus"
+            - type: "null"
+        origen:
+          oneOf:
+            - type: string
+              enum:
+                - automatico
+                - manual
+            - type: "null"
+        intensificacion_id:
+          oneOf:
+            - $ref: "#/components/schemas/Id"
+            - type: "null"
+        nota_intensificacion:
+          oneOf:
+            - type: integer
+              minimum: 1
+              maximum: 10
+            - type: "null"
+      required:
+        - inscripcion_id
+        - alumno_id
+        - apellido
+        - nombre
+        - rite
+        - origen
+        - intensificacion_id
+        - nota_intensificacion
+
+    IntensificationResult:
+      type: object
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        inscripcion_id:
+          $ref: "#/components/schemas/Id"
+        cuatrimestre:
+          $ref: "#/components/schemas/QuarterNumber"
+        nota:
+          type: integer
+          minimum: 1
+          maximum: 10
+      required:
+        - id
+        - inscripcion_id
+        - cuatrimestre
+        - nota
+
+    SuccessResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          const: success
+        message:
+          type: string
+      required:
+        - status
+        - message
+
+    ErrorResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          const: error
+        message:
+          type: string
+      required:
+        - status
+        - message
+
+    RegisterRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          description: Se eliminan espacios externos y se convierte a minúsculas.
+        password:
+          type: string
+          minLength: 6
+          maxLength: 128
+      required:
+        - email
+        - password
+
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 1
+          maxLength: 128
+      required:
+        - email
+        - password
+
+    ForgotPasswordRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+      required:
+        - email
+
+    ResetPasswordRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        token:
+          type: string
+          pattern: "^[a-f0-9]{64}$"
+          description: Token hexadecimal de 64 caracteres recibido por correo.
+        newPassword:
+          type: string
+          minLength: 6
+          maxLength: 128
+      required:
+        - token
+        - newPassword
+
+    DeleteAccountRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        password:
+          type: string
+          minLength: 1
+          maxLength: 128
+      required:
+        - password
+
+    CourseRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        escuela:
+          type: string
+          minLength: 1
+          maxLength: 150
+        nombre_curso:
+          type: string
+          minLength: 1
+          maxLength: 80
+        materia:
+          type: string
+          minLength: 1
+          maxLength: 120
+        anio_lectivo:
+          type: integer
+          minimum: 2000
+          maximum: 2100
+      required:
+        - escuela
+        - nombre_curso
+        - materia
+        - anio_lectivo
+
+    StudentRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        apellido:
+          type: string
+          minLength: 1
+          maxLength: 100
+        nombre:
+          type: string
+          minLength: 1
+          maxLength: 100
+      required:
+        - apellido
+        - nombre
+
+    EvaluationCreateRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        cuatrimestre:
+          $ref: "#/components/schemas/QuarterNumber"
+        titulo:
+          type: string
+          minLength: 1
+          maxLength: 150
+        fecha:
+          type: string
+          format: date
+        orden:
+          type: integer
+          minimum: 1
+          maximum: 65535
+          default: 1
+        tipo:
+          type: string
+          enum:
+            - original
+            - recuperatorio
+          default: original
+        evaluacion_base_id:
+          $ref: "#/components/schemas/Id"
+      required:
+        - cuatrimestre
+        - titulo
+        - fecha
+      allOf:
+        - if:
+            properties:
+              tipo:
+                const: original
+          then:
+            not:
+              properties:
+                evaluacion_base_id: {}
+              required:
+                - evaluacion_base_id
+        - if:
+            properties:
+              tipo:
+                const: recuperatorio
+          then:
+            properties:
+              evaluacion_base_id:
+                $ref: "#/components/schemas/Id"
+            required:
+              - evaluacion_base_id
+
+    EvaluationUpdateRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        titulo:
+          type: string
+          minLength: 1
+          maxLength: 150
+        fecha:
+          type: string
+          format: date
+        orden:
+          type: integer
+          minimum: 1
+          maximum: 65535
+      required:
+        - titulo
+        - fecha
+        - orden
+
+    NoteRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        estado:
+          $ref: "#/components/schemas/NoteState"
+        valor:
+          oneOf:
+            - type: number
+              minimum: 1
+              maximum: 10
+              multipleOf: 0.01
+            - type: "null"
+      required:
+        - estado
+      allOf:
+        - if:
+            properties:
+              estado:
+                const: calificada
+            required:
+              - estado
+          then:
+            required:
+              - valor
+            properties:
+              valor:
+                type: number
+                minimum: 1
+                maximum: 10
+                multipleOf: 0.01
+        - if:
+            properties:
+              estado:
+                enum:
+                  - ausente
+                  - sin_nota
+            required:
+              - estado
+          then:
+            properties:
+              valor:
+                type:
+                  - number
+                  - "null"
+            not:
+              required:
+                - valor
+              properties:
+                valor:
+                  type: number
+
+    RiteRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        estado:
+          $ref: "#/components/schemas/RiteStatus"
+      required:
+        - estado
+
+    AnnualRiteRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        estado:
+          $ref: "#/components/schemas/RiteStatus"
+      required:
+        - estado
+
+    IntensificationRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        nota:
+          type: integer
+          minimum: 1
+          maximum: 10
+      required:
+        - nota
+
+    ReopenRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        motivo:
+          type: string
+          minLength: 5
+          maxLength: 500
+      required:
+        - motivo
+
+  parameters:
+    CourseId:
+      name: courseId
+      in: path
+      required: true
+      description: Identificador del curso.
+      schema:
+        $ref: "#/components/schemas/Id"
+
+    StudentId:
+      name: studentId
+      in: path
+      required: true
+      description: Identificador del alumno.
+      schema:
+        $ref: "#/components/schemas/Id"
+
+    EvaluationId:
+      name: id
+      in: path
+      required: true
+      description: Identificador de la evaluación.
+      schema:
+        $ref: "#/components/schemas/Id"
+
+    EvaluationIdParam:
+      name: evaluationId
+      in: path
+      required: true
+      description: Identificador de la evaluación.
+      schema:
+        $ref: "#/components/schemas/Id"
+
+    EnrollmentId:
+      name: enrollmentId
+      in: path
+      required: true
+      description: Identificador de la inscripción.
+      schema:
+        $ref: "#/components/schemas/Id"
+
+    Cuatrimestre:
+      name: cuatrimestre
+      in: path
+      required: true
+      description: Número de cuatrimestre.
+      schema:
+        type: string
+        enum:
+          - "1"
+          - "2"
+
+  responses:
+    BadRequest:
+      description: Solicitud inválida o error de validación.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+    Unauthorized:
+      description: No autenticado o credenciales inválidas.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+    NotFound:
+      description: Recurso inexistente o no accesible.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+    Conflict:
+      description: Conflicto con el estado actual del recurso.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+    PayloadTooLarge:
+      description: El cuerpo de la solicitud supera el límite permitido.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+    TooManyRequests:
+      description: Se superó el límite de solicitudes permitido.
+
+    InternalServerError:
+      description: Error interno del servidor.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+paths:
+  /auth/register:
+    post:
+      operationId: registerUser
+      tags:
+        - Autenticación
+      summary: Registrar un docente
+      description: Crea una cuenta nueva.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "201":
+          description: Usuario registrado correctamente.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    const: success
+                  message:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        $ref: "#/components/schemas/Id"
+                      email:
+                        type: string
+                        format: email
+                    required:
+                      - id
+                      - email
+                required:
+                  - status
+                  - message
+                  - data
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /auth/login:
+    post:
+      operationId: loginUser
+      tags:
+        - Autenticación
+      summary: Iniciar sesión
+      description: Autentica al docente y devuelve un JWT de acceso.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Inicio de sesión correcto.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    const: success
+                  message:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      user:
+                        $ref: "#/components/schemas/User"
+                      accessToken:
+                        type: string
+                      tokenType:
+                        type: string
+                        const: Bearer
+                      expiresIn:
+                        type: string
+                    required:
+                      - user
+                      - accessToken
+                      - tokenType
+                      - expiresIn
+                required:
+                  - status
+                  - message
+                  - data
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /auth/forgot-password:
+    post:
+      operationId: requestPasswordReset
+      tags:
+        - Autenticación
+      summary: Solicitar restablecimiento de contraseña
+      description: |
+        Solicita el envío de instrucciones al correo indicado.
+        La respuesta es la misma tanto si el correo existe como si no,
+        para evitar revelar qué cuentas están registradas.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ForgotPasswordRequest"
+      responses:
+        "200":
+          description: Solicitud procesada.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    const: success
+                  message:
+                    type: string
+                required:
+                  - status
+                  - message
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /auth/reset-password:
+    post:
+      operationId: resetPassword
+      tags:
+        - Autenticación
+      summary: Restablecer contraseña
+      description: |
+        Consume un token de recuperación válido y actualiza la contraseña.
+        El token no puede volver a utilizarse.
+        Los JWT anteriores quedan invalidados.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetPasswordRequest"
+      responses:
+        "200":
+          description: Contraseña restablecida correctamente.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    const: success
+                  message:
+                    type: string
+                required:
+                  - status
+                  - message
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /auth/me:
+    get:
+      operationId: getCurrentUser
+      tags:
+        - Autenticación
+      summary: Obtener usuario autenticado
+      description: Devuelve los datos de la cuenta asociada al JWT.
+      responses:
+        "200":
+          description: Usuario obtenido correctamente.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    const: success
+                  data:
+                    type: object
+                    properties:
+                      user:
+                        $ref: "#/components/schemas/User"
+                    required:
+                      - user
+                required:
+                  - status
+                  - data
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+    delete:
+      operationId: deleteAccount
+      tags:
+        - Autenticación
+      summary: Eliminar cuenta
+      description: |
+        Elimina la cuenta autenticada y todos sus datos asociados,
+        incluyendo cursos, alumnos, inscripciones y auditorías.
+        Requiere confirmar la contraseña actual.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeleteAccountRequest"
+      responses:
+        "200":
+          description: Cuenta y datos asociados eliminados.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    const: success
+                  message:
+                    type: string
+                required:
+                  - status
+                  - message
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /students:
+    post:
+      operationId: createStudent
+      tags:
+        - Alumnos
+      summary: Crear alumno
+      description: Registra un alumno asociado al docente autenticado.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StudentRequest"
+      responses:
+        "201":
+          description: Alumno creado correctamente.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    const: success
+                  message:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        $ref: "#/components/schemas/Id"
+                      apellido:
+                        type: string
+                      nombre:
+                        type: string
+                    required:
+                      - id
+                      - apellido
+                      - nombre
+                required:
+                  - status
+                  - message
+                  - data
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+    get:
+      operationId: listStudents
+      tags:
+        - Alumnos
+      summary: Listar alumnos
+      description: Devuelve los alumnos pertenecientes al docente autenticado.
+      responses:
+        "200":
+          description: Lista de alumnos.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    const: success
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Student"
+                required:
+                  - status
+                  - data
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /students/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Identificador del alumno.
+        schema:
+          $ref: "#/components/schemas/Id"
+
+    get:
+      operationId: getStudent
+      tags:
+        - Alumnos
+      summary: Obtener alumno
+      description: Obtiene un alumno perteneciente al docente autenticado.
+      responses:
+        "200":
+          description: Alumno obtenido correctamente.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    const: success
+                  data:
+                    $ref: "#/components/schemas/Student"
+                required:
+                  - status
+                  - data
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+    put:
+      operationId: updateStudent
+      tags:
+        - Alumnos
+      summary: Actualizar alumno
+      description: Actualiza los datos del alumno indicado.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StudentRequest"
+      responses:
+        "200":
+          description: Alumno actualizado correctamente.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    const: success
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/Student"
+                required:
+                  - status
+                  - message
+                  - data
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+    delete:
+      operationId: deleteStudent
+      tags:
+        - Alumnos
+      summary: Eliminar alumno
+      description: Elimina un alumno perteneciente al docente autenticado.
+      responses:
+        "200":
+          description: Alumno eliminado correctamente.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /students/{studentId}/courses/{courseId}:
+    parameters:
+      - $ref: "#/components/parameters/StudentId"
+      - $ref: "#/components/parameters/CourseId"
+
+    post:
+      operationId: enrollStudent
+      tags:
+        - Inscripciones
+      summary: Inscribir alumno en curso
+      description: Inscribe un alumno en un curso perteneciente al docente autenticado.
+      responses:
+        "201":
+          description: Alumno inscripto correctamente.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+    delete:
+      operationId: unenrollStudent
+      tags:
+        - Inscripciones
+      summary: Quitar alumno de un curso
+      description: Elimina la inscripción del alumno en el curso indicado.
+      responses:
+        "200":
+          description: Inscripción eliminada correctamente.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /students/{studentId}/courses:
+    parameters:
+      - $ref: "#/components/parameters/StudentId"
+
+    get:
+      operationId: listStudentCourses
+      tags:
+        - Inscripciones
+      summary: Listar cursos de un alumno
+      description: Devuelve los cursos en los que está inscripto el alumno.
+      responses:
+        "200":
+          description: Cursos del alumno.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    const: success
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/EnrolledCourse"
+                required:
+                  - status
+                  - data
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /cursos:
+    post:
+      operationId: createCourse
+      tags:
+        - Cursos
+      summary: Crear curso
+      description: |
+        Crea un curso para el docente autenticado.
+        También crea automáticamente sus dos cuatrimestres
+        y el registro de RITE anual.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CourseRequest"
+      responses:
+        "201":
+          description: Curso creado correctamente.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        $ref: "#/components/schemas/Id"
+                    required:
+                      - id
+                required:
+                  - message
+                  - data
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+    get:
+      operationId: listCourses
+      tags:
+        - Cursos
+      summary: Listar cursos
+      description: Devuelve los cursos del docente autenticado.
+      responses:
+        "200":
+          description: Lista de cursos.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Course"
+                required:
+                  - data
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /cursos/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Identificador del curso.
+        schema:
+          $ref: "#/components/schemas/Id"
+
+    get:
+      operationId: getCourse
+      tags:
+        - Cursos
+      summary: Obtener curso
+      description: Obtiene un curso perteneciente al docente autenticado.
+      responses:
+        "200":
+          description: Curso obtenido correctamente.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Course"
+                required:
+                  - data
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+    put:
+      operationId: updateCourse
+      tags:
+        - Cursos
+      summary: Actualizar curso
+      description: Actualiza los datos del curso indicado.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CourseRequest"
+      responses:
+        "200":
+          description: Curso actualizado correctamente.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/Course"
+                required:
+                  - message
+                  - data
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+    delete:
+      operationId: deleteCourse
+      tags:
+        - Cursos
+      summary: Eliminar curso
+      description: |
+        Elimina el curso y sus datos asociados, incluidas
+        evaluaciones, notas, inscripciones, RITE e historial
+        de auditoría. Los alumnos se conservan.
+      responses:
+        "200":
+          description: Curso eliminado correctamente.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                required:
+                  - message
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /cursos/{courseId}/students:
+    get:
+      operationId: listCourseStudents
+      tags:
+        - Inscripciones
+      summary: Listar alumnos de un curso
+      description: Devuelve los alumnos inscriptos en el curso indicado.
+      parameters:
+        - $ref: "#/components/parameters/CourseId"
+      responses:
+        "200":
+          description: Alumnos inscriptos.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    const: success
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/EnrolledStudent"
+                required:
+                  - status
+                  - data
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /cursos/{courseId}/evaluaciones:
+    parameters:
+      - $ref: "#/components/parameters/CourseId"
+
+    post:
+      operationId: createEvaluation
+      tags:
+        - Evaluaciones
+      summary: Crear evaluación
+      description: |
+        Crea una evaluación en un cuatrimestre abierto.
+        Un recuperatorio debe referenciar su evaluación original.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EvaluationCreateRequest"
+      responses:
+        "201":
+          description: Evaluación creada correctamente.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    const: success
+                  message:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        $ref: "#/components/schemas/Id"
+                    required:
+                      - id
+                required:
+                  - status
+                  - message
+                  - data
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+    get:
+      operationId: listEvaluations
+      tags:
+        - Evaluaciones
+      summary: Listar evaluaciones
+      description: Lista las evaluaciones del curso.
+      responses:
+        "200":
+          description: Lista de evaluaciones.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    const: success
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Evaluation"
+                required:
+                  - status
+                  - data
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /cursos/{courseId}/evaluaciones/{id}:
+    parameters:
+      - $ref: "#/components/parameters/CourseId"
+      - $ref: "#/components/parameters/EvaluationId"
+
+    get:
+      operationId: getEvaluation
+      tags:
+        - Evaluaciones
+      summary: Obtener evaluación
+      description: Obtiene una evaluación perteneciente al curso.
+      responses:
+        "200":
+          description: Evaluación obtenida correctamente.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    const: success
+                  data:
+                    $ref: "#/components/schemas/Evaluation"
+                required:
+                  - status
+                  - data
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+    put:
+      operationId: updateEvaluation
+      tags:
+        - Evaluaciones
+      summary: Actualizar evaluación
+      description: |
+        Actualiza los datos de una evaluación.
+        Solo se permite mientras el cuatrimestre esté abierto.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EvaluationUpdateRequest"
+      responses:
+        "200":
+          description: Evaluación actualizada correctamente.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    const: success
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/Evaluation"
+                required:
+                  - status
+                  - message
+                  - data
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+    delete:
+      operationId: deleteEvaluation
+      tags:
+        - Evaluaciones
+      summary: Eliminar evaluación
+      description: Elimina una evaluación mientras el cuatrimestre esté abierto.
+      responses:
+        "200":
+          description: Evaluación eliminada correctamente.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /cursos/{courseId}/evaluaciones/{evaluationId}/notas:
+    parameters:
+      - $ref: "#/components/parameters/CourseId"
+      - $ref: "#/components/parameters/EvaluationIdParam"
+
+    get:
+      operationId: listEvaluationGrades
+      tags:
+        - Notas
+      summary: Listar notas de una evaluación
+      description: Obtiene las notas de los alumnos inscriptos en la evaluación.
+      responses:
+        "200":
+          description: Notas obtenidas correctamente.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    const: success
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Note"
+                required:
+                  - status
+                  - data
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /cursos/{courseId}/evaluaciones/{evaluationId}/inscripciones/{enrollmentId}/nota:
+    parameters:
+      - $ref: "#/components/parameters/CourseId"
+      - $ref: "#/components/parameters/EvaluationIdParam"
+      - $ref: "#/components/parameters/EnrollmentId"
+
+    put:
+      operationId: upsertEvaluationGrade
+      tags:
+        - Notas
+      summary: Registrar o actualizar nota
+      description: Registra o actualiza la nota de un alumno en una evaluación.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NoteRequest"
+      responses:
+        "200":
+          description: Nota guardada correctamente.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    const: success
+                  message:
+                    type: string
+                    const: Nota guardada correctamente
+                  data:
+                    $ref: "#/components/schemas/Note"
+                required:
+                  - status
+                  - message
+                  - data
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /cursos/{courseId}/cuatrimestres:
+    parameters:
+      - $ref: "#/components/parameters/CourseId"
+
+    get:
+      operationId: listQuarters
+      tags:
+        - Cuatrimestres
+      summary: Listar cuatrimestres
+      description: Obtiene los dos cuatrimestres del curso y sus estados.
+      responses:
+        "200":
+          description: Cuatrimestres obtenidos correctamente.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    const: success
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Quarter"
+                required:
+                  - status
+                  - data
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /cursos/{courseId}/cuatrimestres/{cuatrimestre}/cerrar:
+    parameters:
+      - $ref: "#/components/parameters/CourseId"
+      - $ref: "#/components/parameters/Cuatrimestre"
+
+    patch:
+      operationId: closeQuarter
+      tags:
+        - Cuatrimestres
+      summary: Cerrar cuatrimestre
+      description: Cierra el cuatrimestre indicado.
+      responses:
+        "200":
+          description: Cuatrimestre cerrado correctamente.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    const: success
+                  message:
+                    type: string
+                    const: Cuatrimestre cerrado correctamente
+                  data:
+                    $ref: "#/components/schemas/Quarter"
+                required:
+                  - status
+                  - message
+                  - data
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /cursos/{courseId}/cuatrimestres/{cuatrimestre}/reabrir:
+    parameters:
+      - $ref: "#/components/parameters/CourseId"
+      - $ref: "#/components/parameters/Cuatrimestre"
+
+    patch:
+      operationId: reopenQuarter
+      tags:
+        - Cuatrimestres
+      summary: Reabrir cuatrimestre
+      description: Reabre el cuatrimestre indicado.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReopenRequest"
+      responses:
+        "200":
+          description: Cuatrimestre reabierto correctamente.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    const: success
+                  message:
+                    type: string
+                    const: Cuatrimestre reabierto correctamente
+                  data:
+                    $ref: "#/components/schemas/Quarter"
+                required:
+                  - status
+                  - message
+                  - data
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /cursos/{courseId}/cuatrimestres/{cuatrimestre}/rite:
+    parameters:
+      - $ref: "#/components/parameters/CourseId"
+      - $ref: "#/components/parameters/Cuatrimestre"
+
+    get:
+      operationId: getQuarterRite
+      tags:
+        - RITE
+      summary: Obtener RITE del cuatrimestre
+      description: Obtiene los estados RITE de los alumnos del cuatrimestre.
+      responses:
+        "200":
+          description: RITE obtenido correctamente.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    const: success
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Rite"
+                required:
+                  - status
+                  - data
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /cursos/{courseId}/cuatrimestres/{cuatrimestre}/inscripciones/{enrollmentId}/rite:
+    parameters:
+      - $ref: "#/components/parameters/CourseId"
+      - $ref: "#/components/parameters/Cuatrimestre"
+      - $ref: "#/components/parameters/EnrollmentId"
+
+    put:
+      operationId: setQuarterRite
+      tags:
+        - RITE
+      summary: Asignar RITE del cuatrimestre
+      description: |
+        Asigna manualmente el estado RITE de un alumno.
+        La asignación manual TED se conserva y no se calcula automáticamente.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RiteRequest"
+      responses:
+        "200":
+          description: RITE actualizado correctamente.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    const: success
+                  message:
+                    type: string
+                    const: RITE actualizado correctamente
+                  data:
+                    $ref: "#/components/schemas/ManualRite"
+                required:
+                  - status
+                  - message
+                  - data
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /cursos/{courseId}/rite-anual:
+    parameters:
+      - $ref: "#/components/parameters/CourseId"
+
+    get:
+      operationId: getAnnualRite
+      tags:
+        - RITE anual
+      summary: Obtener RITE anual
+      description: Obtiene los estados RITE anuales de los alumnos del curso.
+      responses:
+        "200":
+          description: RITE anual obtenido correctamente.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    const: success
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AnnualRite"
+                required:
+                  - status
+                  - data
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /cursos/{courseId}/inscripciones/{enrollmentId}/rite-anual:
+    parameters:
+      - $ref: "#/components/parameters/CourseId"
+      - $ref: "#/components/parameters/EnrollmentId"
+
+    put:
+      operationId: setAnnualRite
+      tags:
+        - RITE anual
+      summary: Asignar RITE anual
+      description: Asigna manualmente el estado RITE anual de un alumno.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnnualRiteRequest"
+      responses:
+        "200":
+          description: RITE anual actualizado correctamente.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    const: success
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/AnnualRiteAssignmentResult"
+                required:
+                  - status
+                  - message
+                  - data
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /cursos/{courseId}/rite-anual/cerrar:
+    parameters:
+      - $ref: "#/components/parameters/CourseId"
+
+    patch:
+      operationId: closeAnnualRite
+      tags:
+        - RITE anual
+      summary: Cerrar RITE anual
+      description: Cierra el RITE anual del curso.
+      responses:
+        "200":
+          description: RITE anual cerrado correctamente.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    const: success
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/AnnualRiteCourseStatus"
+                required:
+                  - status
+                  - message
+                  - data
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /cursos/{courseId}/rite-anual/reabrir:
+    parameters:
+      - $ref: "#/components/parameters/CourseId"
+
+    patch:
+      operationId: reopenAnnualRite
+      tags:
+        - RITE anual
+      summary: Reabrir RITE anual
+      description: Reabre el RITE anual del curso.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReopenRequest"
+      responses:
+        "200":
+          description: RITE anual reabierto correctamente.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    const: success
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/AnnualRiteCourseStatus"
+                required:
+                  - status
+                  - message
+                  - data
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /cursos/{courseId}/cuatrimestres/{cuatrimestre}/intensificaciones:
+    parameters:
+      - $ref: "#/components/parameters/CourseId"
+      - $ref: "#/components/parameters/Cuatrimestre"
+
+    get:
+      operationId: listIntensifications
+      tags:
+        - Intensificaciones
+      summary: Listar intensificaciones
+      description: Obtiene las intensificaciones de los alumnos del cuatrimestre.
+      responses:
+        "200":
+          description: Intensificaciones obtenidas correctamente.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    const: success
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Intensification"
+                required:
+                  - status
+                  - data
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /cursos/{courseId}/cuatrimestres/{cuatrimestre}/inscripciones/{enrollmentId}/intensificacion:
+    parameters:
+      - $ref: "#/components/parameters/CourseId"
+      - $ref: "#/components/parameters/Cuatrimestre"
+      - $ref: "#/components/parameters/EnrollmentId"
+
+    put:
+      operationId: upsertIntensificationGrade
+      tags:
+        - Intensificaciones
+      summary: Registrar o actualizar nota de intensificación
+      description: Registra o actualiza la nota de intensificación de un alumno.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IntensificationRequest"
+      responses:
+        "200":
+          description: Intensificación guardada correctamente.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    const: success
+                  message:
+                    type: string
+                    const: Intensificación guardada correctamente
+                  data:
+                    $ref: "#/components/schemas/IntensificationResult"
+                required:
+                  - status
+                  - message
+                  - data
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "500":
+          $ref: "#/components/responses/InternalServerError"

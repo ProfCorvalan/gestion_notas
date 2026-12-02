@@ -1,0 +1,393 @@
+# =====================================================================
+# PASO 03 · GESTIÓN DE CURSOS Y MATERIAS
+# ---------------------------------------------------------------------
+# OBJETIVO
+#   Permitir al docente crear, consultar, modificar y eliminar sus
+#   asignaciones de cursos y materias.
+#
+# REQUIERE
+#   Paso 00: convenciones generales.
+#   Paso 01: autenticación y sesiones.
+#
+# STACK
+#   Backend: Node.js + Express.
+#   Base de datos: MySQL 8.
+#
+# =====================================================================
+
+openapi: 3.0.3
+
+info:
+  title: GestionApp API - Cursos
+  version: 1.0.0
+  description: |
+    Gestión de asignaciones docentes.
+
+    Cada asignación representa una combinación de:
+      - Escuela.
+      - Curso.
+      - Materia.
+      - Año lectivo.
+
+    El docente solamente puede consultar y modificar sus propias
+    asignaciones.
+
+    STACK:
+      - Node.js + Express.
+      - MySQL 8.
+      - React.
+
+    TABLA curso:
+
+      curso
+      -----
+      id             BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY
+      usuario_id     BIGINT UNSIGNED NOT NULL
+      escuela        VARCHAR(150) NOT NULL
+      nombre_curso   VARCHAR(80) NOT NULL
+      materia        VARCHAR(120) NOT NULL
+      anio_lectivo   SMALLINT UNSIGNED NOT NULL
+      creado_en      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+      actualizado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+                     ON UPDATE CURRENT_TIMESTAMP
+
+      FOREIGN KEY (usuario_id)
+        REFERENCES usuario(id)
+        ON DELETE CASCADE
+
+      UNIQUE KEY uq_curso_docente (
+        usuario_id,
+        escuela,
+        nombre_curso,
+        materia,
+        anio_lectivo
+      )
+
+      INDEX idx_curso_usuario_anio (
+        usuario_id,
+        anio_lectivo
+      )
+
+    REGLAS:
+      - Una asignación pertenece a un único docente.
+      - Un docente puede tener múltiples asignaciones.
+      - No pueden existir asignaciones duplicadas para el mismo
+        docente, escuela, curso, materia y año lectivo.
+      - El mismo curso y materia pueden existir en años lectivos
+        diferentes.
+      - Las consultas siempre filtran por usuario_id.
+      - Los identificadores ajenos responden 404.
+      - Las fechas se almacenan en UTC.
+
+servers:
+  - url: /api/v1
+
+security:
+  - cookieAuth: []
+
+tags:
+  - name: Cursos
+    description: Gestión de asignaciones docentes.
+
+paths:
+  /cursos:
+    get:
+      tags: [Cursos]
+      operationId: listarCursos
+      summary: Listar asignaciones del docente
+      description: |
+        Devuelve las asignaciones pertenecientes al docente autenticado.
+
+        Permite filtrar por año lectivo.
+
+        Orden:
+          1. Año lectivo descendente.
+          2. Escuela ascendente.
+          3. Curso ascendente.
+          4. Materia ascendente.
+
+        Nunca devuelve asignaciones de otros docentes.
+      parameters:
+        - name: anio_lectivo
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 2000
+            maximum: 2100
+          description: Filtrar por año lectivo.
+      responses:
+        "200":
+          description: Listado de asignaciones.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Curso"
+        "401":
+          $ref: "./00-common.yaml#/components/responses/NoAutenticado"
+
+    post:
+      tags: [Cursos]
+      operationId: crearCurso
+      summary: Crear asignación docente
+      description: |
+        Crea una nueva asignación para el docente autenticado.
+
+        El servidor obtiene usuario_id desde la sesión.
+        Nunca acepta usuario_id desde el cuerpo de la solicitud.
+
+        Antes de insertar, valida que no exista otra asignación con
+        la misma combinación de escuela, curso, materia y año lectivo.
+
+        La restricción UNIQUE de MySQL debe garantizar la integridad
+        incluso ante solicitudes simultáneas.
+      parameters:
+        - $ref: "./00-common.yaml#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CursoCrear"
+      responses:
+        "201":
+          description: Asignación creada.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Curso"
+        "401":
+          $ref: "./00-common.yaml#/components/responses/NoAutenticado"
+        "403":
+          $ref: "./00-common.yaml#/components/responses/CsrfInvalido"
+        "409":
+          description: Ya existe una asignación con esos datos.
+          content:
+            application/json:
+              schema:
+                $ref: "./00-common.yaml#/components/schemas/Error"
+        "422":
+          $ref: "./00-common.yaml#/components/responses/Invalido"
+
+  /cursos/{cursoId}:
+    parameters:
+      - $ref: "./00-common.yaml#/components/parameters/CursoId"
+
+    get:
+      tags: [Cursos]
+      operationId: obtenerCurso
+      summary: Obtener una asignación
+      description: |
+        Devuelve el detalle de una asignación del docente autenticado.
+
+        Si el identificador no existe o pertenece a otro docente,
+        responde 404.
+      responses:
+        "200":
+          description: Asignación encontrada.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Curso"
+        "401":
+          $ref: "./00-common.yaml#/components/responses/NoAutenticado"
+        "404":
+          $ref: "./00-common.yaml#/components/responses/NoEncontrado"
+
+    patch:
+      tags: [Cursos]
+      operationId: actualizarCurso
+      summary: Modificar asignación
+      description: |
+        Modifica los datos de una asignación existente.
+
+        Se permite actualizar:
+          - Escuela.
+          - Nombre del curso.
+          - Materia.
+          - Año lectivo.
+
+        Todos los campos son opcionales, pero debe enviarse al menos
+        uno.
+
+        El servidor valida nuevamente la restricción de unicidad.
+
+        La modificación nunca puede cambiar el propietario de la
+        asignación.
+      parameters:
+        - $ref: "./00-common.yaml#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CursoActualizar"
+      responses:
+        "200":
+          description: Asignación actualizada.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Curso"
+        "401":
+          $ref: "./00-common.yaml#/components/responses/NoAutenticado"
+        "403":
+          $ref: "./00-common.yaml#/components/responses/CsrfInvalido"
+        "404":
+          $ref: "./00-common.yaml#/components/responses/NoEncontrado"
+        "409":
+          description: La modificación genera una asignación duplicada.
+          content:
+            application/json:
+              schema:
+                $ref: "./00-common.yaml#/components/schemas/Error"
+        "422":
+          $ref: "./00-common.yaml#/components/responses/Invalido"
+
+    delete:
+      tags: [Cursos]
+      operationId: eliminarCurso
+      summary: Eliminar asignación
+      description: |
+        Elimina definitivamente una asignación del docente autenticado.
+
+        La operación debe realizarse dentro de una transacción.
+
+        Antes de eliminar, el servidor verifica si existen registros
+        dependientes, como inscripciones, evaluaciones o calificaciones.
+
+        Si existen datos dependientes, no permite la eliminación y
+        responde 409.
+
+        No se realiza una eliminación en cascada de información
+        académica.
+
+        Si no existen registros dependientes, elimina la asignación.
+      parameters:
+        - $ref: "./00-common.yaml#/components/parameters/CsrfToken"
+      responses:
+        "204":
+          description: Asignación eliminada correctamente.
+        "401":
+          $ref: "./00-common.yaml#/components/responses/NoAutenticado"
+        "403":
+          $ref: "./00-common.yaml#/components/responses/CsrfInvalido"
+        "404":
+          $ref: "./00-common.yaml#/components/responses/NoEncontrado"
+        "409":
+          description: La asignación contiene información académica.
+          content:
+            application/json:
+              schema:
+                $ref: "./00-common.yaml#/components/schemas/Error"
+
+components:
+  securitySchemes:
+    cookieAuth:
+      $ref: "./00-common.yaml#/components/securitySchemes/cookieAuth"
+
+  schemas:
+    Curso:
+      type: object
+      required:
+        - id
+        - escuela
+        - nombre_curso
+        - materia
+        - anio_lectivo
+        - creado_en
+        - actualizado_en
+      properties:
+        id:
+          $ref: "./00-common.yaml#/components/schemas/Id"
+
+        escuela:
+          type: string
+          minLength: 1
+          maxLength: 150
+
+        nombre_curso:
+          type: string
+          minLength: 1
+          maxLength: 80
+          example: 6to A
+
+        materia:
+          type: string
+          minLength: 1
+          maxLength: 120
+          example: Matemática
+
+        anio_lectivo:
+          type: integer
+          minimum: 2000
+          maximum: 2100
+          example: 2026
+
+        creado_en:
+          type: string
+          format: date-time
+
+        actualizado_en:
+          type: string
+          format: date-time
+
+    CursoCrear:
+      type: object
+      additionalProperties: false
+      required:
+        - escuela
+        - nombre_curso
+        - materia
+        - anio_lectivo
+      properties:
+        escuela:
+          type: string
+          minLength: 1
+          maxLength: 150
+
+        nombre_curso:
+          type: string
+          minLength: 1
+          maxLength: 80
+
+        materia:
+          type: string
+          minLength: 1
+          maxLength: 120
+
+        anio_lectivo:
+          type: integer
+          minimum: 2000
+          maximum: 2100
+
+    CursoActualizar:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        escuela:
+          type: string
+          minLength: 1
+          maxLength: 150
+
+        nombre_curso:
+          type: string
+          minLength: 1
+          maxLength: 80
+
+        materia:
+          type: string
+          minLength: 1
+          maxLength: 120
+
+        anio_lectivo:
+          type: integer
+          minimum: 2000
+          maximum: 2100

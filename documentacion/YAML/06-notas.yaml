@@ -1,0 +1,110 @@
+# =====================================================================
+# PASO 06 · EVALUACIONES: las columnas de cada cuatrimestre
+# ---------------------------------------------------------------------
+# OBJETIVO  Crear, ordenar, renombrar y borrar evaluaciones dentro de un
+#           cuatrimestre. Todavía sin notas.
+# REQUIERE  Paso 03 (curso y cuatrimestre existen).
+#
+# 1) BASE DE DATOS (1 tabla)
+#    evaluacion(id PK, curso_id, cuatrimestre TINYINT, nombre, orden
+#               SMALLINT, cerrada BOOL DEFAULT 0,
+#               UNIQUE(curso_id, cuatrimestre, nombre),
+#               FOREIGN KEY (curso_id, cuatrimestre)
+#                 REFERENCES cuatrimestre(curso_id, numero) ON DELETE CASCADE)
+# 2) BACKEND
+#    - Cada evaluación incluye su recuperatorio: NO se crea una evaluación
+#      aparte para el recu (el recu es una columna de la nota, paso 07).
+#    - `orden` nuevo = máximo actual + 1.
+#    - Rutas por /evaluaciones/{id}: verificá la propiedad con un JOIN
+#      evaluacion -> curso (usuario_id = el de la sesión) -> 404 si no.
+#    - Crear una evaluación en un cuatrimestre cerrado la deja abierta y
+#      marca el cuatrimestre desactualizado = 1.
+#    - Borrar: solo si la evaluación está abierta (409 EVALUACION_CERRADA
+#      si no); si el cuatrimestre estaba cerrado, marcá desactualizado = 1.
+# 3) FRONT
+#    - Pestañas "1er cuatrimestre" / "2do cuatrimestre" (la tercera, RITE,
+#      llega en el paso 09). Botón "Agregar evaluación" (nombre).
+# 4) LISTO CUANDO
+#    [ ] Nombre repetido dentro del mismo cuatrimestre da 409.
+#    [ ] Mismo nombre en el otro cuatrimestre se permite.
+#    [ ] Borrar una evaluación cerrada da 409 EVALUACION_CERRADA.
+#    [ ] Una evaluación de otro usuario da 404.
+# =====================================================================
+openapi: 3.0.3
+info: { title: GestionApp · Paso 06 · Evaluaciones, version: 0.1.0 }
+servers: [{ url: /api/v1 }]
+security: [{ cookieAuth: [] }]
+paths:
+  /cursos/{cursoId}/cuatrimestres/{cuatrimestre}/evaluaciones:
+    parameters:
+      - $ref: './00-common.yaml#/components/parameters/CursoId'
+      - $ref: './00-common.yaml#/components/parameters/Cuatrimestre'
+    get:
+      operationId: listarEvaluaciones
+      summary: Evaluaciones del cuatrimestre, por orden
+      responses:
+        '200':
+          description: Lista.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: './00-common.yaml#/components/schemas/Evaluacion' } }
+        '401': { $ref: './00-common.yaml#/components/responses/NoAutenticado' }
+        '404': { $ref: './00-common.yaml#/components/responses/NoEncontrado' }
+    post:
+      operationId: crearEvaluacion
+      summary: Agregar una evaluación
+      parameters: [{ $ref: './00-common.yaml#/components/parameters/CsrfToken' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/EvaluacionNueva' } } }
+      responses:
+        '201':
+          description: Creada (abierta).
+          content: { application/json: { schema: { $ref: './00-common.yaml#/components/schemas/Evaluacion' } } }
+        '401': { $ref: './00-common.yaml#/components/responses/NoAutenticado' }
+        '403': { $ref: './00-common.yaml#/components/responses/CsrfInvalido' }
+        '404': { $ref: './00-common.yaml#/components/responses/NoEncontrado' }
+        '409': { $ref: './00-common.yaml#/components/responses/Conflicto' }
+        '422': { $ref: './00-common.yaml#/components/responses/Invalido' }
+  /evaluaciones/{evaluacionId}:
+    parameters: [{ $ref: './00-common.yaml#/components/parameters/EvaluacionId' }]
+    patch:
+      operationId: editarEvaluacion
+      summary: Renombrar o reordenar
+      parameters: [{ $ref: './00-common.yaml#/components/parameters/CsrfToken' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/EvaluacionCambios' } } }
+      responses:
+        '200':
+          description: Actualizada.
+          content: { application/json: { schema: { $ref: './00-common.yaml#/components/schemas/Evaluacion' } } }
+        '401': { $ref: './00-common.yaml#/components/responses/NoAutenticado' }
+        '403': { $ref: './00-common.yaml#/components/responses/CsrfInvalido' }
+        '404': { $ref: './00-common.yaml#/components/responses/NoEncontrado' }
+        '409': { $ref: './00-common.yaml#/components/responses/Conflicto' }
+        '422': { $ref: './00-common.yaml#/components/responses/Invalido' }
+    delete:
+      operationId: borrarEvaluacion
+      summary: Borrar (solo si está abierta); borra sus notas
+      parameters: [{ $ref: './00-common.yaml#/components/parameters/CsrfToken' }]
+      responses:
+        '204': { description: Borrada. }
+        '401': { $ref: './00-common.yaml#/components/responses/NoAutenticado' }
+        '403': { $ref: './00-common.yaml#/components/responses/CsrfInvalido' }
+        '404': { $ref: './00-common.yaml#/components/responses/NoEncontrado' }
+        '409': { $ref: './00-common.yaml#/components/responses/Conflicto' }
+components:
+  securitySchemes:
+    cookieAuth: { $ref: './00-common.yaml#/components/securitySchemes/cookieAuth' }
+  schemas:
+    EvaluacionNueva:
+      type: object
+      required: [nombre]
+      properties: { nombre: { type: string, minLength: 1, maxLength: 100 } }
+    EvaluacionCambios:
+      type: object
+      minProperties: 1
+      properties:
+        nombre: { type: string, minLength: 1, maxLength: 100 }
+        orden: { type: integer, minimum: 1 }

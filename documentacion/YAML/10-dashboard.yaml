@@ -1,0 +1,391 @@
+# =====================================================================
+# PASO 10 · DASHBOARD
+# ---------------------------------------------------------------------
+# OBJETIVO
+#   Proporcionar un resumen general de la actividad del docente.
+#
+# REQUIERE
+#   Paso 00: convenciones generales.
+#   Paso 03: cursos.
+#   Paso 04: alumnos.
+#   Paso 05: evaluaciones.
+#   Paso 06: notas.
+#   Paso 07: cálculos.
+#   Paso 08: gestión cuatrimestral.
+#   Paso 09: intensificación y RITE anual.
+#
+# STACK
+#   Backend: Node.js + Express.
+#   Base de datos: MySQL 8.
+#
+# =====================================================================
+
+openapi: 3.0.3
+
+info:
+  title: GestionApp API - Dashboard
+  version: 1.0.0
+  description: |
+    Endpoints para obtener información resumida de la actividad
+    académica del docente.
+
+    REGLAS GENERALES:
+
+      - Todos los datos corresponden exclusivamente al docente
+        autenticado.
+      - No se almacenan estadísticas del dashboard.
+      - Los indicadores se calculan a partir de los datos existentes.
+      - Los promedios NULL no se consideran como cero.
+      - Las consultas deben evitar devolver información de otros
+        docentes.
+      - Los datos se obtienen mediante consultas optimizadas.
+      - El dashboard no modifica información académica.
+
+servers:
+  - url: /api/v1
+
+security:
+  - cookieAuth: []
+
+tags:
+  - name: Dashboard
+    description: Resumen general de la actividad académica.
+
+paths:
+  /dashboard:
+    get:
+      tags: [Dashboard]
+      operationId: obtenerDashboard
+      summary: Obtener resumen general
+      description: |
+        Devuelve los indicadores generales del docente.
+
+        Incluye:
+          - Cantidad de cursos activos.
+          - Cantidad total de alumnos inscriptos.
+          - Cantidad de evaluaciones registradas.
+          - Cursos con cuatrimestres abiertos.
+          - Cursos con cuatrimestres cerrados.
+          - Cursos con RITE anual pendiente de cierre.
+
+        Los indicadores se calculan en el momento de la consulta.
+
+        Un curso se considera activo cuando pertenece al año lectivo
+        actual y no ha sido eliminado.
+      responses:
+        "200":
+          description: Resumen general del dashboard.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardResumen"
+
+        "401":
+          $ref: "./00-common.yaml#/components/responses/NoAutenticado"
+
+  /dashboard/cursos:
+    get:
+      tags: [Dashboard]
+      operationId: listarCursosDashboard
+      summary: Listar cursos para el dashboard
+      description: |
+        Devuelve los cursos del docente con información resumida
+        para mostrarlos en el panel principal.
+
+        Permite filtrar por año lectivo.
+
+        Si no se especifica el año lectivo, se utiliza el año actual.
+
+        Los cursos se ordenan por escuela, curso y materia.
+      parameters:
+        - name: anio_lectivo
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 2000
+            maximum: 2100
+          description: Año lectivo que se desea consultar.
+
+      responses:
+        "200":
+          description: Cursos del docente.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [anio_lectivo, datos]
+                properties:
+                  anio_lectivo:
+                    type: integer
+                  datos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/CursoDashboard"
+
+        "401":
+          $ref: "./00-common.yaml#/components/responses/NoAutenticado"
+
+  /dashboard/actividad-reciente:
+    get:
+      tags: [Dashboard]
+      operationId: listarActividadReciente
+      summary: Consultar actividad académica reciente
+      description: |
+        Devuelve los últimos movimientos académicos del docente.
+
+        Se consideran:
+          - Evaluaciones creadas.
+          - Notas cargadas o modificadas.
+          - Intensificaciones registradas.
+          - Cierres de cuatrimestre.
+          - Reaperturas de cuatrimestre.
+          - Modificaciones del RITE anual.
+          - Cierres y reaperturas del RITE anual.
+
+        La actividad se ordena desde la más reciente.
+
+        El resultado se limita a los últimos 20 movimientos.
+      responses:
+        "200":
+          description: Actividad reciente.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    type: array
+                    maxItems: 20
+                    items:
+                      $ref: "#/components/schemas/ActividadReciente"
+
+        "401":
+          $ref: "./00-common.yaml#/components/responses/NoAutenticado"
+
+  /dashboard/pendientes:
+    get:
+      tags: [Dashboard]
+      operationId: listarPendientesDashboard
+      summary: Consultar tareas pendientes
+      description: |
+        Devuelve los pendientes académicos del docente.
+
+        Incluye:
+          - Cursos sin evaluaciones registradas.
+          - Cuatrimestres abiertos.
+          - Alumnos sin notas calificadas.
+          - Alumnos con intensificación pendiente de carga.
+          - Alumnos sin RITE anual definitivo.
+          - Cursos con RITE anual pendiente de cierre.
+
+        Los pendientes son informativos y no modifican datos.
+
+        No se considera pendiente una evaluación con estado
+        SIN_NOTA como si fuera una ausencia.
+      responses:
+        "200":
+          description: Pendientes académicos.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PendientesDashboard"
+
+        "401":
+          $ref: "./00-common.yaml#/components/responses/NoAutenticado"
+
+components:
+  securitySchemes:
+    cookieAuth:
+      $ref: "./00-common.yaml#/components/securitySchemes/cookieAuth"
+
+  schemas:
+    DashboardResumen:
+      type: object
+      required:
+        - anio_lectivo
+        - cantidad_cursos
+        - cantidad_alumnos
+        - cantidad_evaluaciones
+        - cuatrimestres_abiertos
+        - cuatrimestres_cerrados
+        - cursos_rite_pendiente
+      properties:
+        anio_lectivo:
+          type: integer
+
+        cantidad_cursos:
+          type: integer
+          minimum: 0
+
+        cantidad_alumnos:
+          type: integer
+          minimum: 0
+          description: |
+            Cantidad total de inscripciones activas de los cursos
+            del año lectivo consultado.
+
+        cantidad_evaluaciones:
+          type: integer
+          minimum: 0
+
+        cuatrimestres_abiertos:
+          type: integer
+          minimum: 0
+
+        cuatrimestres_cerrados:
+          type: integer
+          minimum: 0
+
+        cursos_rite_pendiente:
+          type: integer
+          minimum: 0
+          description: |
+            Cursos cuyo RITE anual todavía no fue cerrado.
+
+    CursoDashboard:
+      type: object
+      required:
+        - id
+        - escuela
+        - nombre_curso
+        - materia
+        - anio_lectivo
+        - cantidad_alumnos
+        - cantidad_evaluaciones
+        - cuatrimestre_1
+        - cuatrimestre_2
+        - rite_anual
+      properties:
+        id:
+          $ref: "./00-common.yaml#/components/schemas/Id"
+
+        escuela:
+          type: string
+
+        nombre_curso:
+          type: string
+
+        materia:
+          type: string
+
+        anio_lectivo:
+          type: integer
+
+        cantidad_alumnos:
+          type: integer
+          minimum: 0
+
+        cantidad_evaluaciones:
+          type: integer
+          minimum: 0
+
+        cuatrimestre_1:
+          $ref: "#/components/schemas/EstadoCuatrimestreDashboard"
+
+        cuatrimestre_2:
+          $ref: "#/components/schemas/EstadoCuatrimestreDashboard"
+
+        rite_anual:
+          type: string
+          enum:
+            - abierto
+            - cerrado
+          nullable: true
+          description: |
+            NULL indica que todavía no existe un registro de RITE anual.
+
+    EstadoCuatrimestreDashboard:
+      type: object
+      required:
+        - estado
+        - cantidad_evaluaciones
+      properties:
+        estado:
+          type: string
+          enum:
+            - abierto
+            - cerrado
+
+        cantidad_evaluaciones:
+          type: integer
+          minimum: 0
+
+    ActividadReciente:
+      type: object
+      required:
+        - tipo
+        - descripcion
+        - fecha
+      properties:
+        tipo:
+          type: string
+          enum:
+            - evaluacion_creada
+            - nota_cargada
+            - nota_modificada
+            - intensificacion_cargada
+            - cuatrimestre_cerrado
+            - cuatrimestre_reabierto
+            - rite_anual_modificado
+            - rite_anual_cerrado
+            - rite_anual_reabierto
+
+        descripcion:
+          type: string
+          maxLength: 300
+
+        curso:
+          type: string
+          nullable: true
+
+        alumno:
+          type: string
+          nullable: true
+
+        fecha:
+          type: string
+          format: date-time
+
+    PendientesDashboard:
+      type: object
+      required:
+        - total
+        - cursos_sin_evaluaciones
+        - cuatrimestres_abiertos
+        - alumnos_sin_notas
+        - intensificaciones_pendientes
+        - alumnos_sin_rite_anual
+        - cursos_rite_pendiente
+      properties:
+        total:
+          type: integer
+          minimum: 0
+          description: |
+            Cantidad total de elementos pendientes.
+            Cada elemento se cuenta una sola vez dentro de su categoría.
+
+        cursos_sin_evaluaciones:
+          type: integer
+          minimum: 0
+
+        cuatrimestres_abiertos:
+          type: integer
+          minimum: 0
+
+        alumnos_sin_notas:
+          type: integer
+          minimum: 0
+
+        intensificaciones_pendientes:
+          type: integer
+          minimum: 0
+
+        alumnos_sin_rite_anual:
+          type: integer
+          minimum: 0
+
+        cursos_rite_pendiente:
+          type: integer
+          minimum: 0

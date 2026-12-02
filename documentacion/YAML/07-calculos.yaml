@@ -1,0 +1,270 @@
+# =====================================================================
+# PASO 07 · CÁLCULOS ACADÉMICOS
+# ---------------------------------------------------------------------
+# OBJETIVO
+#   Centralizar los cálculos de notas efectivas, promedios y resultados
+#   académicos por alumno y cuatrimestre.
+#
+# REQUIERE
+#   Paso 00: convenciones generales.
+#   Paso 03: cursos.
+#   Paso 04: alumnos e inscripciones.
+#   Paso 05: evaluaciones.
+#   Paso 06: notas y recuperatorios.
+#
+# STACK
+#   Backend: Node.js + Express.
+#   Base de datos: MySQL 8.
+#
+# =====================================================================
+
+openapi: 3.0.3
+
+info:
+  title: GestionApp API - Cálculos académicos
+  version: 1.0.0
+  description: |
+    Cálculos académicos centralizados.
+
+    Los cálculos se realizan en el backend.
+    El frontend nunca calcula ni modifica promedios oficiales.
+
+    PRECISIÓN:
+
+      - Las notas se almacenan con dos decimales.
+      - Los cálculos internos utilizan centésimas enteras.
+      - Los promedios se redondean a dos decimales.
+      - Los promedios no se almacenan en la base de datos.
+      - Se calculan nuevamente al consultar los resultados.
+
+    REGLA DE RECUPERATORIOS:
+
+      - Una evaluación original puede tener un recuperatorio.
+      - Si existe recuperatorio, su resultado reemplaza siempre
+        al resultado original.
+      - No se elige la nota más alta.
+      - Si el recuperatorio está ausente, el resultado efectivo
+        es ausente.
+      - Si el recuperatorio está sin_nota, el resultado efectivo
+        es sin_nota.
+      - Si no existe recuperatorio, se utiliza la nota original.
+
+    PROMEDIOS:
+
+      - Se consideran únicamente evaluaciones originales.
+      - El recuperatorio reemplaza a su evaluación original.
+      - Las evaluaciones sin_nota y ausente no se incluyen
+        en el promedio.
+      - Si no existen notas efectivas calificadas, el promedio
+        es NULL.
+      - No se consideran recuperatorios como evaluaciones adicionales.
+
+    APROBACIÓN:
+
+      - Nota mínima de aprobación: 7.00.
+      - Una nota inferior a 7.00 no aprueba.
+      - La comparación se realiza con el valor exacto, sin redondear
+        previamente.
+
+    ESTADOS ACADÉMICOS:
+
+      - TEA: promedio mayor a 6.50.
+      - TEP: promedio menor o igual a 6.50.
+      - TED: nunca se asigna automáticamente.
+      - TED solamente puede ser asignado manualmente por el docente
+        en el proceso de cierre del cuatrimestre.
+
+servers:
+  - url: /api/v1
+
+security:
+  - cookieAuth: []
+
+tags:
+  - name: Cálculos
+    description: Resultados y promedios académicos.
+
+paths:
+  /cursos/{cursoId}/resultados:
+    parameters:
+      - $ref: "./00-common.yaml#/components/parameters/CursoId"
+
+    get:
+      tags: [Cálculos]
+      operationId: listarResultadosCurso
+      summary: Obtener resultados académicos
+      description: |
+        Calcula y devuelve los resultados académicos de todos los
+        alumnos inscriptos en una asignación.
+
+        Permite filtrar por cuatrimestre.
+
+        Para cada alumno devuelve:
+          - Notas efectivas por evaluación original.
+          - Promedio de evaluaciones.
+          - Cantidad de evaluaciones calificadas.
+          - Cantidad de ausentes.
+          - Cantidad de evaluaciones sin nota.
+          - Estado académico calculado.
+
+        El promedio se calcula con las notas efectivas calificadas.
+
+        Si no existen notas efectivas calificadas:
+          promedio = NULL.
+
+        El estado TEA o TEP se calcula únicamente cuando existe
+        un promedio válido.
+
+        TED no se asigna automáticamente.
+      parameters:
+        - $ref: "./00-common.yaml#/components/parameters/Cuatrimestre"
+      responses:
+        "200":
+          description: Resultados académicos calculados.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ResultadoAlumno"
+        "401":
+          $ref: "./00-common.yaml#/components/responses/NoAutenticado"
+        "404":
+          $ref: "./00-common.yaml#/components/responses/NoEncontrado"
+
+  /inscripciones/{inscripcionId}/resultados/{cuatrimestre}:
+    parameters:
+      - $ref: "./00-common.yaml#/components/parameters/InscripcionId"
+      - name: cuatrimestre
+        in: path
+        required: true
+        schema:
+          $ref: "./00-common.yaml#/components/schemas/Cuatrimestre"
+
+    get:
+      tags: [Cálculos]
+      operationId: obtenerResultadoAlumno
+      summary: Obtener resultado individual
+      description: |
+        Calcula los resultados de un alumno para un cuatrimestre.
+
+        El promedio se calcula con las notas efectivas calificadas.
+
+        No se utiliza un promedio almacenado.
+
+        Si no existen notas efectivas calificadas:
+          promedio = NULL.
+      responses:
+        "200":
+          description: Resultado académico individual.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResultadoAlumno"
+        "401":
+          $ref: "./00-common.yaml#/components/responses/NoAutenticado"
+        "404":
+          $ref: "./00-common.yaml#/components/responses/NoEncontrado"
+
+components:
+  securitySchemes:
+    cookieAuth:
+      $ref: "./00-common.yaml#/components/securitySchemes/cookieAuth"
+
+  schemas:
+    NotaEfectiva:
+      type: object
+      required:
+        - evaluacion_id
+        - evaluacion_original_id
+        - nota_origen
+        - estado
+        - valor
+      properties:
+        evaluacion_id:
+          $ref: "./00-common.yaml#/components/schemas/Id"
+
+        evaluacion_original_id:
+          $ref: "./00-common.yaml#/components/schemas/Id"
+
+        nota_origen:
+          type: string
+          enum:
+            - original
+            - recuperatorio
+
+        estado:
+          $ref: "./00-common.yaml#/components/schemas/EstadoNota"
+
+        valor:
+          type: number
+          minimum: 1
+          maximum: 10
+          multipleOf: 0.01
+          nullable: true
+
+    ResultadoAlumno:
+      type: object
+      required:
+        - inscripcion_id
+        - apellido
+        - nombre
+        - cuatrimestre
+        - notas_efectivas
+        - cantidad_calificadas
+        - cantidad_ausentes
+        - cantidad_sin_nota
+        - promedio
+        - estado_calculado
+      properties:
+        inscripcion_id:
+          $ref: "./00-common.yaml#/components/schemas/Id"
+
+        apellido:
+          type: string
+
+        nombre:
+          type: string
+
+        cuatrimestre:
+          $ref: "./00-common.yaml#/components/schemas/Cuatrimestre"
+
+        notas_efectivas:
+          type: array
+          items:
+            $ref: "#/components/schemas/NotaEfectiva"
+
+        cantidad_calificadas:
+          type: integer
+          minimum: 0
+
+        cantidad_ausentes:
+          type: integer
+          minimum: 0
+
+        cantidad_sin_nota:
+          type: integer
+          minimum: 0
+
+        promedio:
+          type: number
+          minimum: 1
+          maximum: 10
+          multipleOf: 0.01
+          nullable: true
+
+        estado_calculado:
+          type: string
+          enum:
+            - TEA
+            - TEP
+          nullable: true
+          description: |
+            Se calcula únicamente cuando existe promedio.
+            TEA si promedio > 6.50.
+            TEP si promedio <= 6.50.
+            TED nunca se asigna automáticamente.

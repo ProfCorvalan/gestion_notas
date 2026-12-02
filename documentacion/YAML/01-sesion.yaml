@@ -1,0 +1,337 @@
+# =====================================================================
+# PASO 01 · REGISTRO, LOGIN Y SESIONES
+# ---------------------------------------------------------------------
+# OBJETIVO
+#   Registrar docentes, iniciar sesión, consultar usuario autenticado
+#   y cerrar sesión.
+#
+# STACK
+#   Backend: Node.js + Express.
+#   Base de datos: MySQL 8.
+#   Contraseñas: Argon2id.
+#   Sesiones: almacenamiento propio en MySQL.
+#
+# SEGURIDAD
+#   - Cookie sid: HttpOnly, Secure en producción, SameSite=Lax.
+#   - Cookie csrf: legible por JavaScript.
+#   - Métodos mutantes: requieren X-CSRF-Token.
+#   - Token CSRF firmado y asociado a la sesión autenticada.
+#   - Sesión: 1 hora de inactividad, 12 horas de duración absoluta.
+#   - Identificador de sesión: 32 bytes aleatorios.
+#   - En MySQL se almacena SHA-256 del identificador, nunca el valor
+#     original de la cookie.
+#   - Contraseñas almacenadas con Argon2id.
+#   - Login: máximo 5 intentos cada 15 minutos por IP + email.
+#
+# NOTA
+#   La verificación de email se incorpora en el paso 02.
+#   Hasta entonces, el login no exige email_verificado.
+# =====================================================================
+
+openapi: 3.0.3
+
+info:
+  title: GestionApp API - Sesiones
+  version: 1.0.0
+  description: |
+    Registro de docentes y administración de sesiones.
+
+    Implementación:
+      - Node.js + Express.
+      - MySQL 8.
+      - Contraseñas mediante Argon2id.
+      - Sesiones almacenadas en MySQL.
+
+    TABLA usuario:
+
+      usuario
+      -------
+      id                  BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY
+      email               VARCHAR(254) NOT NULL UNIQUE
+      password_hash       VARCHAR(255) NOT NULL
+      email_verificado    BOOLEAN NOT NULL DEFAULT FALSE
+      creado_en           DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+
+    TABLA sesion:
+
+      sesion
+      ------
+      id                  CHAR(64) PRIMARY KEY
+      usuario_id          BIGINT UNSIGNED NOT NULL
+      csrf_hash           CHAR(64) NOT NULL
+      creada_en           DATETIME NOT NULL
+      ultimo_uso          DATETIME NOT NULL
+
+      FOREIGN KEY (usuario_id)
+        REFERENCES usuario(id)
+        ON DELETE CASCADE
+
+      Índice:
+        INDEX idx_sesion_usuario (usuario_id)
+
+    El campo sesion.id almacena el SHA-256 hexadecimal del valor
+    de la cookie sid.
+
+    El campo csrf_hash almacena el SHA-256 hexadecimal del token
+    CSRF asociado a la sesión.
+
+    Los timestamps se almacenan en UTC.
+
+servers:
+  - url: /api/v1
+
+security:
+  - cookieAuth: []
+
+tags:
+  - name: Autenticación
+    description: Registro, inicio y cierre de sesión.
+
+paths:
+  /auth/csrf:
+    get:
+      tags: [Autenticación]
+      operationId: obtenerTokenCsrf
+      summary: Obtener token CSRF inicial
+      description: |
+        Se utiliza antes del registro o login.
+
+        Genera un token CSRF aleatorio firmado mediante HMAC-SHA256
+        con un secreto privado del servidor.
+
+        Establece la cookie csrf, legible por JavaScript, y devuelve
+        el mismo token en la respuesta.
+
+        El frontend debe enviar el token mediante X-CSRF-Token
+        en las operaciones mutantes.
+
+        Después de autenticar al usuario, el token CSRF se rota
+        y queda asociado a la nueva sesión.
+      security: []
+      responses:
+        "200":
+          description: Token CSRF generado.
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+              description: Cookie csrf.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [csrfToken]
+                properties:
+                  csrfToken:
+                    type: string
+        "429":
+          $ref: "./00-common.yaml#/components/responses/DemasiadasSolicitudes"
+
+  /auth/register:
+    post:
+      tags: [Autenticación]
+      operationId: registrarUsuario
+      summary: Registrar un docente
+      security: []
+      parameters:
+        - $ref: "./00-common.yaml#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegistroEntrada"
+      responses:
+        "201":
+          description: Usuario registrado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UsuarioPublico"
+        "409":
+          description: El email ya está registrado.
+          content:
+            application/json:
+              schema:
+                $ref: "./00-common.yaml#/components/schemas/Error"
+        "422":
+          $ref: "./00-common.yaml#/components/responses/Invalido"
+        "403":
+          $ref: "./00-common.yaml#/components/responses/CsrfInvalido"
+        "429":
+          $ref: "./00-common.yaml#/components/responses/DemasiadasSolicitudes"
+
+  /auth/login:
+    post:
+      tags: [Autenticación]
+      operationId: iniciarSesion
+      summary: Iniciar sesión
+      description: |
+        Valida las credenciales.
+
+        Si son correctas:
+          1. Genera un identificador aleatorio de 32 bytes.
+          2. Almacena su SHA-256 en la tabla sesion.
+          3. Genera un nuevo token CSRF.
+          4. Almacena el hash del token CSRF en la sesión.
+          5. Establece las cookies sid y csrf.
+
+        El identificador de sesión anterior, si existiera, no se
+        reutiliza.
+
+        El mensaje de error no debe revelar si el email existe.
+
+        La verificación del email será obligatoria a partir del
+        paso 02.
+      security: []
+      parameters:
+        - $ref: "./00-common.yaml#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginEntrada"
+      responses:
+        "200":
+          description: Sesión iniciada.
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+              description: Cookies sid y csrf.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [usuario, csrfToken]
+                properties:
+                  usuario:
+                    $ref: "#/components/schemas/UsuarioPublico"
+                  csrfToken:
+                    type: string
+        "401":
+          description: Credenciales incorrectas.
+          content:
+            application/json:
+              schema:
+                $ref: "./00-common.yaml#/components/schemas/Error"
+        "403":
+          $ref: "./00-common.yaml#/components/responses/CsrfInvalido"
+        "422":
+          $ref: "./00-common.yaml#/components/responses/Invalido"
+        "429":
+          $ref: "./00-common.yaml#/components/responses/DemasiadasSolicitudes"
+
+  /auth/me:
+    get:
+      tags: [Autenticación]
+      operationId: obtenerUsuarioAutenticado
+      summary: Consultar usuario autenticado
+      description: |
+        Devuelve los datos públicos del usuario asociado a la sesión.
+
+        El middleware de autenticación debe:
+          - Leer la cookie sid.
+          - Calcular su SHA-256.
+          - Buscar la sesión en MySQL.
+          - Verificar la expiración por inactividad.
+          - Verificar la expiración absoluta.
+          - Actualizar ultimo_uso.
+
+        Si la sesión no existe o expiró, responde 401.
+      responses:
+        "200":
+          description: Usuario autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UsuarioPublico"
+        "401":
+          $ref: "./00-common.yaml#/components/responses/NoAutenticado"
+
+  /auth/logout:
+    post:
+      tags: [Autenticación]
+      operationId: cerrarSesion
+      summary: Cerrar sesión
+      description: |
+        Elimina la sesión actual de MySQL y limpia las cookies sid
+        y csrf.
+
+        La operación es idempotente.
+      parameters:
+        - $ref: "./00-common.yaml#/components/parameters/CsrfToken"
+      responses:
+        "204":
+          description: Sesión cerrada.
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+              description: Cookies sid y csrf eliminadas.
+        "401":
+          $ref: "./00-common.yaml#/components/responses/NoAutenticado"
+        "403":
+          $ref: "./00-common.yaml#/components/responses/CsrfInvalido"
+
+components:
+  securitySchemes:
+    cookieAuth:
+      $ref: "./00-common.yaml#/components/securitySchemes/cookieAuth"
+
+  schemas:
+    RegistroEntrada:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          example: docente@ejemplo.com
+        password:
+          type: string
+          format: password
+          minLength: 10
+          maxLength: 128
+          writeOnly: true
+
+    LoginEntrada:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          example: docente@ejemplo.com
+        password:
+          type: string
+          format: password
+          minLength: 1
+          maxLength: 128
+          writeOnly: true
+
+    UsuarioPublico:
+      type: object
+      required:
+        - id
+        - email
+        - email_verificado
+        - creado_en
+      properties:
+        id:
+          $ref: "./00-common.yaml#/components/schemas/Id"
+        email:
+          type: string
+          format: email
+        email_verificado:
+          type: boolean
+        creado_en:
+          type: string
+          format: date-time
