@@ -1,0 +1,27 @@
+:root {
+  font-family:
+    Inter,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+
+  color: #0f172a;
+
+  --color-primary: #1d4ed8;
+  --color-primary-hover: #1e40af;
+
+  --color-text: #0f172a;
+  --color-muted: #64748b;
+
+  --color-background: #f4f7fa;
+  --color-surface: #ffffff;
+  --color-border: #d0d7de;
+
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+
+  --space-page: clamp(1rem, 4vw, 2.5rem);
+}

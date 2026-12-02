@@ -1,0 +1,121 @@
+.delete-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgb(15 23 42 / 45%);
+  backdrop-filter: blur(3px);
+}
+
+.delete-modal {
+  width: 100%;
+  max-width: 440px;
+  padding: 2rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 20px 50px rgb(15 23 42 / 18%);
+  animation: delete-modal-appear 180ms ease-out;
+}
+
+.delete-modal-icon {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-bottom: 1.25rem;
+  color: #b91c1c;
+  background: #fee2e2;
+  border-radius: 50%;
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.delete-modal h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.25rem;
+  font-weight: 650;
+}
+
+.delete-modal p {
+  margin: 0;
+  color: var(--color-muted);
+  line-height: 1.6;
+}
+
+.delete-modal-warning {
+  margin-top: 1rem !important;
+  padding: 0.875rem;
+  background: #fef2f2;
+  border-radius: var(--radius-sm);
+  color: #991b1b !important;
+  font-size: 0.875rem;
+}
+
+.delete-modal-error {
+  margin-top: 1rem !important;
+  color: #b91c1c !important;
+  font-size: 0.875rem;
+}
+
+.delete-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 1.75rem;
+}
+
+.delete-modal-actions button {
+  min-height: 2.5rem;
+  padding: 0.625rem 1rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  transition:
+    background 150ms ease,
+    border-color 150ms ease;
+}
+
+.delete-modal-cancel {
+  color: var(--color-text);
+  background: var(--color-surface);
+  border-color: var(--color-border) !important;
+}
+
+.delete-modal-cancel:hover:not(:disabled) {
+  background: var(--color-background);
+}
+
+.delete-modal-confirm {
+  color: #ffffff;
+  background: #dc2626;
+}
+
+.delete-modal-confirm:hover:not(:disabled) {
+  background: #b91c1c;
+}
+
+.delete-modal-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+@keyframes delete-modal-appear {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .delete-modal {
+    animation: none;
+  }
+}
