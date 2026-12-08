@@ -1,5 +1,6 @@
 import { pool } from "../config/database.js";
 import { calculateStudentAverage } from "./grade-calculation.repository.js";
+import { recalculateAnnualRite } from "./riteAnnual.repository.js";
 
 export const findRiteByCourseAndQuarter = async (courseId, quarter) => {
   const connection = await pool.getConnection();
@@ -245,6 +246,8 @@ export const setManualRite = async (
       [enrollmentId, courseId, quarter, status],
     );
 
+    await recalculateAnnualRite(connection, courseId, enrollmentId);
+
     await connection.commit();
 
     return {
@@ -254,7 +257,12 @@ export const setManualRite = async (
       origen: "manual",
     };
   } catch (error) {
-    await connection.rollback();
+    try {
+      await connection.rollback();
+    } catch {
+      // Conservar el error original.
+    }
+
     throw error;
   } finally {
     connection.release();

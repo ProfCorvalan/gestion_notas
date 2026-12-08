@@ -118,6 +118,19 @@ export const deleteCourse = async (id, usuario_id) => {
   try {
     await connection.beginTransaction();
 
+    const [courses] = await connection.execute(
+      `SELECT id
+       FROM curso
+       WHERE id = ? AND usuario_id = ?
+       FOR UPDATE`,
+      [id, usuario_id],
+    );
+
+    if (courses.length === 0) {
+      await connection.rollback();
+      return 0;
+    }
+
     await connection.execute(
       `SELECT cuatrimestre
        FROM cuatrimestre_estado
@@ -134,19 +147,6 @@ export const deleteCourse = async (id, usuario_id) => {
        FOR UPDATE`,
       [id],
     );
-
-    const [courses] = await connection.execute(
-      `SELECT id
-       FROM curso
-       WHERE id = ? AND usuario_id = ?
-       FOR UPDATE`,
-      [id, usuario_id],
-    );
-
-    if (courses.length === 0) {
-      await connection.rollback();
-      return 0;
-    }
 
     await connection.execute(
       `DELETE FROM auditoria_actividad WHERE curso_id = ?`,

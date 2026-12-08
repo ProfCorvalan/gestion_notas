@@ -181,7 +181,12 @@ export const upsertNote = async (
       affectedRows: result.affectedRows,
     };
   } catch (error) {
-    await connection.rollback();
+    try {
+      await connection.rollback();
+    } catch {
+      // Conservar el error original.
+    }
+
     throw error;
   } finally {
     connection.release();

@@ -91,7 +91,6 @@ export function useCourseDetail(courseId) {
       studentsData,
       evaluationsData,
       notesData,
-      annualRiteData,
       quartersData,
       firstQuarterRite,
       secondQuarterRite,
@@ -102,7 +101,6 @@ export function useCourseDetail(courseId) {
       getStudentsByCourse(courseId),
       getEvaluationsByCourse(courseId),
       getNotesByCourse(courseId),
-      getAnnualRiteByCourse(courseId),
       getQuartersByCourse(courseId),
       getRiteByQuarter(courseId, 1),
       getRiteByQuarter(courseId, 2),
@@ -110,21 +108,38 @@ export function useCourseDetail(courseId) {
       getIntensificationsByQuarter(courseId, 2),
     ]);
 
+    const normalizedQuarters = Array.isArray(quartersData) ? quartersData : [];
+
+    const bothQuartersClosed = [1, 2].every((quarter) =>
+      normalizedQuarters.some(
+        (item) =>
+          Number(item.cuatrimestre) === quarter && item.estado === "cerrado",
+      ),
+    );
+
+    const annualRiteData = bothQuartersClosed
+      ? await getAnnualRiteByCourse(courseId)
+      : null;
+
     setCourse(courseData);
     setStudents(Array.isArray(studentsData) ? studentsData : []);
     setEvaluations(Array.isArray(evaluationsData) ? evaluationsData : []);
     setNotes(Array.isArray(notesData) ? notesData : []);
+
     setAnnualRite({
       estado_registro_anual: annualRiteData?.estado_registro_anual ?? null,
       alumnos: Array.isArray(annualRiteData?.alumnos)
         ? annualRiteData.alumnos
         : [],
     });
-    setQuarters(Array.isArray(quartersData) ? quartersData : []);
+
+    setQuarters(normalizedQuarters);
+
     setQuarterRite({
       1: Array.isArray(firstQuarterRite) ? firstQuarterRite : [],
       2: Array.isArray(secondQuarterRite) ? secondQuarterRite : [],
     });
+
     setQuarterIntensifications({
       1: Array.isArray(firstQuarterIntensifications)
         ? firstQuarterIntensifications

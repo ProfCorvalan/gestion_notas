@@ -46,12 +46,6 @@ export const updateQuarterModality = async (courseId, quarter, modality) => {
       throw error;
     }
 
-    console.log("UPDATE modalidad:", {
-      courseId,
-      quarter,
-      modality,
-    });
-
     await connection.execute(
       `UPDATE cuatrimestre_estado
        SET modalidad_cuatrimestral = ?
@@ -131,15 +125,13 @@ export const updateQuarterStatus = async (
 
     await connection.execute(
       `UPDATE cuatrimestre_estado
-       SET estado = ?,
-           cerrado_en = ?
-       WHERE curso_id = ? AND cuatrimestre = ?`,
-      [
-        newStatus,
-        newStatus === "cerrado" ? new Date() : null,
-        courseId,
-        quarter,
-      ],
+   SET estado = ?,
+       cerrado_en = CASE
+         WHEN ? = 'cerrado' THEN CURRENT_TIMESTAMP
+         ELSE NULL
+       END
+   WHERE curso_id = ? AND cuatrimestre = ?`,
+      [newStatus, newStatus, courseId, quarter],
     );
 
     if (newStatus === "cerrado" && Number(quarter) === 2) {

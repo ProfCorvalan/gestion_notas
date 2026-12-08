@@ -1,3 +1,5 @@
+import { calculateAverage } from "../utils/grade-calculation.js";
+
 export const calculateStudentAverage = async (
   connection,
   courseId,
@@ -12,11 +14,7 @@ export const calculateStudentAverage = async (
          CASE
            WHEN e.tipo = 'original' THEN
              CASE
-               WHEN nr.id IS NOT NULL THEN
-                 CASE
-                   WHEN nr.estado = 'calificada' THEN nr.valor
-                   ELSE NULL
-                 END
+               WHEN nr.estado = 'calificada' THEN nr.valor
                WHEN no.estado = 'calificada' THEN no.valor
                ELSE NULL
              END
@@ -28,9 +26,9 @@ export const calculateStudentAverage = async (
          CASE
            WHEN e.tipo = 'original' THEN
              CASE
-               WHEN nr.id IS NOT NULL THEN
-                 CASE WHEN nr.estado = 'calificada' THEN 1 END
+               WHEN nr.estado = 'calificada' THEN 1
                WHEN no.estado = 'calificada' THEN 1
+               ELSE NULL
              END
          END
        ) AS cantidad_ordinaria,
@@ -49,6 +47,10 @@ export const calculateStudentAverage = async (
      INNER JOIN curso c
        ON c.id = ce.curso_id
 
+     INNER JOIN inscripcion i
+       ON i.id = ?
+      AND i.curso_id = c.id
+
      LEFT JOIN evaluacion e
        ON e.curso_id = c.id
       AND e.cuatrimestre = ce.cuatrimestre
@@ -60,11 +62,11 @@ export const calculateStudentAverage = async (
       AND er.cuatrimestre = e.cuatrimestre
 
      LEFT JOIN nota no
-       ON no.inscripcion_id = ?
+       ON no.inscripcion_id = i.id
       AND no.evaluacion_id = e.id
 
      LEFT JOIN nota nr
-       ON nr.inscripcion_id = ?
+       ON nr.inscripcion_id = i.id
       AND nr.evaluacion_id = er.id
 
      LEFT JOIN evaluacion ei
@@ -73,7 +75,7 @@ export const calculateStudentAverage = async (
       AND ei.tipo = 'integradora'
 
      LEFT JOIN nota ni
-       ON ni.inscripcion_id = ?
+       ON ni.inscripcion_id = i.id
       AND ni.evaluacion_id = ei.id
 
      WHERE c.id = ?
@@ -83,7 +85,7 @@ export const calculateStudentAverage = async (
        ce.curso_id,
        ce.cuatrimestre,
        ce.modalidad_cuatrimestral`,
-    [enrollmentId, enrollmentId, enrollmentId, courseId, quarter],
+    [enrollmentId, courseId, quarter],
   );
 
   if (rows.length === 0) {
@@ -97,28 +99,10 @@ export const calculateStudentAverage = async (
     nota_integradora: integrativeGrade,
   } = rows[0];
 
-  const count = Number(ordinaryCount);
-  const sum = ordinarySum === null ? 0 : Number(ordinarySum);
-  const integrative =
-    integrativeGrade === null ? null : Number(integrativeGrade);
-
-  const ordinary = count === 0 ? null : sum / count;
-
-  if (modality === "nota_adicional") {
-    if (integrative !== null) {
-      return Number(((sum + integrative) / (count + 1)).toFixed(2));
-    }
-
-    return ordinary === null ? null : Number(ordinary.toFixed(2));
-  }
-
-  if (modality === "ponderacion_50" && integrative !== null) {
-    if (ordinary === null) {
-      return null;
-    }
-
-    return Number(((ordinary + integrative) / 2).toFixed(2));
-  }
-
-  return ordinary === null ? null : Number(ordinary.toFixed(2));
+  return calculateAverage({
+    modality,
+    ordinarySum,
+    ordinaryCount,
+    integrativeGrade,
+  });
 };

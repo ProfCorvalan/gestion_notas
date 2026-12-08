@@ -21,7 +21,7 @@ const credentialsSchema = z
 const registerBodySchema = credentialsSchema.extend({
   password: z
     .string()
-    .min(6, "La contraseña debe tener al menos 6 caracteres")
+    .min(12, "La contraseña debe tener al menos 12 caracteres")
     .max(128, "La contraseña no puede superar los 128 caracteres"),
 });
 
@@ -64,7 +64,7 @@ export const resetPasswordSchema = z.object({
 
       newPassword: z
         .string()
-        .min(6, "La contraseña debe tener al menos 6 caracteres")
+        .min(12, "La contraseña debe tener al menos 12 caracteres")
         .max(128, "La contraseña no puede superar los 128 caracteres"),
     })
     .strict(),

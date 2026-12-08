@@ -160,7 +160,12 @@ export const upsertIntensification = async (
       nota: grade,
     };
   } catch (error) {
-    await connection.rollback();
+    try {
+      await connection.rollback();
+    } catch {
+      // Conservar el error original.
+    }
+
     throw error;
   } finally {
     connection.release();
