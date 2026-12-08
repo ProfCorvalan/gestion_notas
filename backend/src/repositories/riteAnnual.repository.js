@@ -31,7 +31,8 @@ export const findAnnualRiteByCourse = async (courseId) => {
          ix2.nota AS intensificacion_2
        FROM inscripcion i
        INNER JOIN alumno a
-         ON a.id = i.alumno_id
+  ON a.id = i.alumno_id
+ AND a.usuario_id = i.usuario_id
        LEFT JOIN rite_anual ra
          ON ra.inscripcion_id = i.id
         AND ra.curso_id = i.curso_id

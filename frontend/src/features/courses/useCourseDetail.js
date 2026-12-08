@@ -48,6 +48,26 @@ export function useCourseDetail(courseId) {
   }, [courseId]);
 
   const refreshAnnualRite = useCallback(async () => {
+    const quartersData = await getQuartersByCourse(courseId);
+    const normalizedQuarters = Array.isArray(quartersData) ? quartersData : [];
+
+    setQuarters(normalizedQuarters);
+
+    const bothQuartersClosed = [1, 2].every((quarter) =>
+      normalizedQuarters.some(
+        (item) =>
+          Number(item.cuatrimestre) === quarter && item.estado === "cerrado",
+      ),
+    );
+
+    if (!bothQuartersClosed) {
+      setAnnualRite({
+        estado_registro_anual: null,
+        alumnos: [],
+      });
+      return;
+    }
+
     const data = await getAnnualRiteByCourse(courseId);
 
     setAnnualRite({

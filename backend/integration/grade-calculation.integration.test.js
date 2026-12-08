@@ -1,4 +1,4 @@
-import test from "node:test";
+import test, { after } from "node:test";
 import assert from "node:assert/strict";
 
 import { pool } from "../src/config/database.js";
@@ -265,6 +265,7 @@ test("calcula promedios correctamente mediante la consulta SQL real", async () =
     );
 
     assert.equal(average, 8.5);
+
     // Segundo docente, con su propio curso y alumno.
     const [secondUserResult] = await connection.execute(
       `INSERT INTO usuario (email, password_hash)
@@ -341,4 +342,8 @@ test("calcula promedios correctamente mediante la consulta SQL real", async () =
 
     connection.release();
   }
+});
+
+after(async () => {
+  await pool.end();
 });
