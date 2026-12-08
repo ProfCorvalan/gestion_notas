@@ -48,7 +48,6 @@ export const upsertIntensification = async (
   grade,
 ) => {
   await ensureCourseOwnership(courseId, userId);
-  await ensureQuarterExists(courseId, quarter);
 
   return intensificationRepository.upsertIntensification(
     courseId,

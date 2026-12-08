@@ -37,17 +37,29 @@ export const getStudentById = async (id, userId) => {
 };
 
 export const updateStudent = async (id, userId, studentData) => {
-  await getStudentById(id, userId);
+  const updated = await studentRepository.updateStudent(
+    id,
+    userId,
+    studentData,
+  );
 
-  await studentRepository.updateStudent(id, userId, studentData);
+  if (!updated) {
+    const error = new Error("Alumno no encontrado");
+    error.statusCode = 404;
+    throw error;
+  }
 
   return getStudentById(id, userId);
 };
 
 export const deleteStudent = async (id, userId) => {
-  await getStudentById(id, userId);
+  const deleted = await studentRepository.deleteStudent(id, userId);
 
-  await studentRepository.deleteStudent(id, userId);
+  if (!deleted) {
+    const error = new Error("Alumno no encontrado");
+    error.statusCode = 404;
+    throw error;
+  }
 };
 
 export const getStudentHistory = async (id, userId) => {

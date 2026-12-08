@@ -110,6 +110,38 @@ export const updateQuarterStatus = async (
       throw error;
     }
 
+    // Al reabrir un cuatrimestre, reabrir también el registro anual
+    // si estaba cerrado.
+    if (newStatus === "abierto") {
+      const [annualRows] = await connection.execute(
+        `SELECT estado
+     FROM rite_anual_curso
+     WHERE curso_id = ? AND usuario_id = ?
+     FOR UPDATE`,
+        [courseId, userId],
+      );
+
+      if (annualRows.length > 0 && annualRows[0].estado === "cerrado") {
+        await connection.execute(
+          `UPDATE rite_anual_curso
+       SET estado = 'abierto',
+           cerrado_en = NULL
+       WHERE curso_id = ? AND usuario_id = ?`,
+          [courseId, userId],
+        );
+
+        await connection.execute(
+          `INSERT INTO auditoria_rite_anual_curso (
+         curso_id,
+         usuario_id,
+         accion,
+         motivo
+       ) VALUES (?, ?, 'reapertura', ?)`,
+          [courseId, userId, motivo],
+        );
+      }
+    }
+
     if (newStatus === "cerrado") {
       const [enrollments] = await connection.execute(
         `SELECT id

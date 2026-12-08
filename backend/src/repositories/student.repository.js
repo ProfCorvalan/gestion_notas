@@ -52,7 +52,19 @@ export const updateStudent = async (studentId, userId, student) => {
     [student.apellido, student.nombre, studentId, userId],
   );
 
-  return result.affectedRows > 0;
+  if (result.affectedRows > 0) {
+    return true;
+  }
+
+  const [rows] = await pool.execute(
+    `SELECT id
+     FROM alumno
+     WHERE id = ? AND usuario_id = ?
+     LIMIT 1`,
+    [studentId, userId],
+  );
+
+  return rows.length > 0;
 };
 
 export const deleteStudent = async (studentId, userId) => {

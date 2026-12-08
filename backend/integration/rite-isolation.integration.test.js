@@ -254,6 +254,40 @@ test(
       const address = server.address();
       baseUrl = `http://127.0.0.1:${address.port}/api`;
 
+      // 10. Una intensificación aprobada no debe sobrescribir un RITE manual.
+      await connection.execute(
+        `UPDATE rite
+         SET origen = 'manual'
+         WHERE inscripcion_id = ?
+           AND curso_id = ?
+           AND cuatrimestre = 2`,
+        [teacherA.enrollmentId, teacherA.courseId],
+      );
+
+      const intensificationResponse = await request(
+        `/cursos/${teacherA.courseId}/cuatrimestres/2/inscripciones/${teacherA.enrollmentId}/intensificacion`,
+        teacherA.token,
+        {
+          method: "PUT",
+          body: JSON.stringify({ nota: 7 }),
+        },
+      );
+
+      assert.equal(intensificationResponse.status, 200);
+
+      const [manualRiteRows] = await connection.execute(
+        `SELECT estado, origen
+         FROM rite
+         WHERE inscripcion_id = ?
+           AND curso_id = ?
+           AND cuatrimestre = 2`,
+        [teacherA.enrollmentId, teacherA.courseId],
+      );
+
+      assert.equal(manualRiteRows.length, 1);
+      assert.equal(manualRiteRows[0].estado, "TEP");
+      assert.equal(manualRiteRows[0].origen, "manual");
+
       // 1. Un docente puede consultar su propio RITE.
       const ownRiteResponse = await request(
         `/cursos/${teacherA.courseId}/cuatrimestres/1/rite`,
@@ -302,6 +336,31 @@ test(
 
       assert.equal(ownAnnualResponse.status, 200);
 
+      // 6. Convertir un RITE anual automático en manual,
+      // aunque se conserve el mismo estado.
+      const setSameAnnualRiteResponse = await request(
+        `/cursos/${teacherA.courseId}/inscripciones/${teacherA.enrollmentId}/rite-anual`,
+        teacherA.token,
+        {
+          method: "PUT",
+          body: JSON.stringify({ estado: "TEP" }),
+        },
+      );
+
+      assert.equal(setSameAnnualRiteResponse.status, 200);
+
+      const [updatedAnnualRows] = await connection.execute(
+        `SELECT estado, origen
+         FROM rite_anual
+         WHERE inscripcion_id = ?
+           AND curso_id = ?`,
+        [teacherA.enrollmentId, teacherA.courseId],
+      );
+
+      assert.equal(updatedAnnualRows.length, 1);
+      assert.equal(updatedAnnualRows[0].estado, "TEP");
+      assert.equal(updatedAnnualRows[0].origen, "manual");
+
       // 6. No puede consultar el RITE anual de otro docente.
       const foreignAnnualResponse = await request(
         `/cursos/${teacherB.courseId}/rite-anual`,
@@ -347,7 +406,13 @@ test(
 
       for (const row of riteRows) {
         assert.equal(row.estado, "TEP");
-        assert.equal(row.origen, "automatico");
+
+        const expectedOrigin =
+          row.curso_id === teacherA.courseId && row.cuatrimestre === 2
+            ? "manual"
+            : "automatico";
+
+        assert.equal(row.origen, expectedOrigin);
       }
 
       const [annualRows] = await connection.execute(
@@ -362,7 +427,11 @@ test(
 
       for (const row of annualRows) {
         assert.equal(row.estado, "TEP");
-        assert.equal(row.origen, "automatico");
+
+        const expectedOrigin =
+          row.curso_id === teacherA.courseId ? "manual" : "automatico";
+
+        assert.equal(row.origen, expectedOrigin);
       }
 
       const [auditRows] = await connection.execute(
@@ -374,8 +443,8 @@ test(
 
       assert.equal(
         Number(auditRows[0].total),
-        0,
-        "Las peticiones rechazadas no deben generar auditorías",
+        1,
+        "Convertir un RITE automático en manual debe generar una auditoría",
       );
     } finally {
       if (server?.listening) {

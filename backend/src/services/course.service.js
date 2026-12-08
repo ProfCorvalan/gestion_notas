@@ -24,15 +24,17 @@ export const getCourseById = async (id, usuario_id) => {
 };
 
 export const updateCourse = async (id, usuario_id, courseData) => {
-  await getCourseById(id, usuario_id);
-
   await courseRepository.updateCourse(id, usuario_id, courseData);
 
   return getCourseById(id, usuario_id);
 };
 
 export const deleteCourse = async (id, usuario_id) => {
-  await getCourseById(id, usuario_id);
+  const affectedRows = await courseRepository.deleteCourse(id, usuario_id);
 
-  await courseRepository.deleteCourse(id, usuario_id);
+  if (affectedRows === 0) {
+    const error = new Error("Curso no encontrado");
+    error.statusCode = 404;
+    throw error;
+  }
 };

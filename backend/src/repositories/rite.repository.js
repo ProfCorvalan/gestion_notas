@@ -84,7 +84,8 @@ export const updateAutomaticRite = async (
        SET estado = 'TEA'
        WHERE inscripcion_id = ?
          AND curso_id = ?
-         AND cuatrimestre = ?`,
+         AND cuatrimestre = ?
+         AND origen = 'automatico'`,
       [enrollmentId, courseId, quarter],
     );
 
@@ -119,19 +120,15 @@ export const updateAutomaticRite = async (
 
   let status = null;
 
-  if (intensificationPassed) {
-    status = "TEA";
-  } else {
-    const average = await calculateStudentAverage(
-      connection,
-      courseId,
-      quarter,
-      enrollmentId,
-    );
+  const average = await calculateStudentAverage(
+    connection,
+    courseId,
+    quarter,
+    enrollmentId,
+  );
 
-    if (average !== null) {
-      status = average >= 7 ? "TEA" : "TEP";
-    }
+  if (average !== null) {
+    status = average >= 7 ? "TEA" : "TEP";
   }
 
   if (status === null) {

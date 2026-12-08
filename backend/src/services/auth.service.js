@@ -54,7 +54,11 @@ export const registerUser = async ({ email, password }) => {
       csrfToken,
     };
   } catch (error) {
-    await connection.rollback();
+    try {
+      await connection.rollback();
+    } catch {
+      // Conservar el error original.
+    }
 
     if (error.code === "ER_DUP_ENTRY") {
       const conflict = new Error("El email ya está registrado");
@@ -113,7 +117,12 @@ export const loginUser = async ({ email, password }) => {
       csrfToken,
     };
   } catch (error) {
-    await connection.rollback();
+    try {
+      await connection.rollback();
+    } catch {
+      // Conservar el error original.
+    }
+
     throw error;
   } finally {
     connection.release();

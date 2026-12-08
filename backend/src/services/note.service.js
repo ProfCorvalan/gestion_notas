@@ -46,23 +46,10 @@ export const upsertNote = async (
   userId,
   noteData,
 ) => {
-  // Verificar que el curso pertenezca al docente.
   const course = await courseRepository.findCourseById(courseId, userId);
 
   if (!course) {
     const error = new Error("Curso no encontrado");
-    error.statusCode = 404;
-    throw error;
-  }
-
-  // Verificar que la evaluación pertenezca al curso.
-  const evaluation = await evaluationRepository.findEvaluationById(
-    evaluationId,
-    courseId,
-  );
-
-  if (!evaluation) {
-    const error = new Error("Evaluación no encontrada");
     error.statusCode = 404;
     throw error;
   }

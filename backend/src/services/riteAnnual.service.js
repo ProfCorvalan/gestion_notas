@@ -12,9 +12,7 @@ const ensureCourseOwnership = async (courseId, userId) => {
   }
 };
 
-export const getAnnualRite = async (courseId, userId) => {
-  await ensureCourseOwnership(courseId, userId);
-
+const ensureBothQuartersClosed = async (courseId) => {
   const quarters = await quarterRepository.findQuartersByCourse(courseId);
 
   const bothQuartersClosed = [1, 2].every((quarter) =>
@@ -26,11 +24,16 @@ export const getAnnualRite = async (courseId, userId) => {
 
   if (!bothQuartersClosed) {
     const error = new Error(
-      "El RITE anual solo está disponible cuando ambos cuatrimestres están cerrados",
+      "El RITE anual requiere que ambos cuatrimestres estén cerrados",
     );
     error.statusCode = 409;
     throw error;
   }
+};
+
+export const getAnnualRite = async (courseId, userId) => {
+  await ensureCourseOwnership(courseId, userId);
+  await ensureBothQuartersClosed(courseId);
 
   return riteAnnualRepository.findAnnualRiteByCourse(courseId);
 };

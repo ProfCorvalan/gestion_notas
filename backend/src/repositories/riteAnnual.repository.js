@@ -336,17 +336,19 @@ export const setAnnualRite = async (courseId, enrollmentId, status) => {
 
     // Obtener el estado anterior.
     const [riteRows] = await connection.execute(
-      `SELECT estado
-       FROM rite_anual
-       WHERE inscripcion_id = ? AND curso_id = ?
-       FOR UPDATE`,
+      `SELECT estado, origen
+        FROM rite_anual
+        WHERE inscripcion_id = ? AND curso_id = ?
+        FOR UPDATE`,
       [enrollmentId, courseId],
     );
 
     const previousStatus = riteRows[0]?.estado ?? null;
+    const previousOrigin = riteRows[0]?.origen ?? null;
 
-    // Evitar actualizaciones y auditorías innecesarias.
-    if (previousStatus === status) {
+    // Evitar actualizaciones innecesarias, pero permitir
+    // convertir un RITE automático en manual.
+    if (previousStatus === status && previousOrigin === "manual") {
       await connection.commit();
 
       return {
@@ -423,6 +425,33 @@ export const updateAnnualRiteStatus = async (
 
   try {
     await connection.beginTransaction();
+
+    // Bloquear ambos cuatrimestres para evitar reaperturas concurrentes.
+    const [quarters] = await connection.execute(
+      `SELECT cuatrimestre, estado
+       FROM cuatrimestre_estado
+       WHERE curso_id = ?
+         AND cuatrimestre IN (1, 2)
+       ORDER BY cuatrimestre
+       FOR UPDATE`,
+      [courseId],
+    );
+
+    if (
+      newStatus === "cerrado" &&
+      ![1, 2].every((quarter) =>
+        quarters.some(
+          (item) =>
+            Number(item.cuatrimestre) === quarter && item.estado === "cerrado",
+        ),
+      )
+    ) {
+      const error = new Error(
+        "El RITE anual requiere que ambos cuatrimestres estén cerrados",
+      );
+      error.statusCode = 409;
+      throw error;
+    }
 
     // Bloquear el registro anual.
     const [rows] = await connection.execute(

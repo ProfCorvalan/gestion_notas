@@ -41,7 +41,6 @@ export const setManualRite = async (
   status,
 ) => {
   await ensureCourseOwnership(courseId, userId);
-  await ensureQuarterExists(courseId, quarter);
 
   return riteRepository.setManualRite(courseId, quarter, enrollmentId, status);
 };

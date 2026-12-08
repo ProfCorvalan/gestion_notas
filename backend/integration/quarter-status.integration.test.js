@@ -487,6 +487,105 @@ test(
       assert.equal(tepAnnualBefore.rite, "TEP");
       assert.equal(tepAnnualBefore.nota_final_anual, 5.5);
 
+      // 15. Convertir el RITE anual automático en manual.
+      const manualAnnualResponse = await request(
+        `/cursos/${teacherA.courseId}/inscripciones/${tepEnrollment.id}/rite-anual`,
+        teacherA.token,
+        {
+          method: "PUT",
+          body: JSON.stringify({ estado: "TEP" }),
+        },
+      );
+
+      assert.equal(manualAnnualResponse.status, 200);
+
+      // 16. Cerrar el registro anual.
+      const annualCloseResponse = await request(
+        `/cursos/${teacherA.courseId}/rite-anual/cerrar`,
+        teacherA.token,
+        {
+          method: "PATCH",
+          body: "{}",
+        },
+      );
+
+      assert.equal(annualCloseResponse.status, 200);
+
+      // 17. Reabrir el segundo cuatrimestre.
+      const secondQuarterReopen = await request(
+        `/cursos/${teacherA.courseId}/cuatrimestres/2/reabrir`,
+        teacherA.token,
+        {
+          method: "PATCH",
+          body: "{}",
+        },
+      );
+
+      assert.equal(secondQuarterReopen.status, 200);
+
+      // 18. El registro anual debe reabrirse automáticamente.
+      const [annualCourseRows] = await connection.execute(
+        `SELECT estado, cerrado_en
+         FROM rite_anual_curso
+         WHERE curso_id = ?`,
+        [teacherA.courseId],
+      );
+
+      assert.equal(annualCourseRows[0].estado, "abierto");
+      assert.equal(annualCourseRows[0].cerrado_en, null);
+
+      // 19. La reapertura debe conservar el RITE anual manual.
+      const [preservedAnnualRows] = await connection.execute(
+        `SELECT estado, origen
+         FROM rite_anual
+         WHERE curso_id = ?
+           AND inscripcion_id = ?`,
+        [teacherA.courseId, tepEnrollment.id],
+      );
+
+      assert.equal(preservedAnnualRows.length, 1);
+      assert.equal(preservedAnnualRows[0].estado, "TEP");
+      assert.equal(preservedAnnualRows[0].origen, "manual");
+
+      // 20. La reapertura automática debe quedar auditada.
+      const [annualAuditRows] = await connection.execute(
+        `SELECT accion, COUNT(*) AS cantidad
+         FROM auditoria_rite_anual_curso
+         WHERE curso_id = ?
+         GROUP BY accion`,
+        [teacherA.courseId],
+      );
+
+      const annualAuditByAction = new Map(
+        annualAuditRows.map((row) => [row.accion, Number(row.cantidad)]),
+      );
+
+      assert.equal(annualAuditByAction.get("cierre"), 1);
+      assert.equal(annualAuditByAction.get("reapertura"), 1);
+
+      // 21. Cerrar nuevamente el segundo cuatrimestre.
+      const secondQuarterReclose = await request(
+        `/cursos/${teacherA.courseId}/cuatrimestres/2/cerrar`,
+        teacherA.token,
+        {
+          method: "PATCH",
+          body: "{}",
+        },
+      );
+
+      assert.equal(secondQuarterReclose.status, 200);
+
+      const [annualAfterRecloseRows] = await connection.execute(
+        `SELECT estado, origen
+         FROM rite_anual
+         WHERE curso_id = ?
+           AND inscripcion_id = ?`,
+        [teacherA.courseId, tepEnrollment.id],
+      );
+
+      assert.equal(annualAfterRecloseRows[0].estado, "TEP");
+      assert.equal(annualAfterRecloseRows[0].origen, "manual");
+
       const originalAverageBefore = await calculateStudentAverage(
         connection,
         teacherA.courseId,
@@ -531,7 +630,7 @@ test(
       );
 
       assert.equal(tepAnnualAfter.rite, "TEP");
-      assert.equal(tepAnnualAfter.origen, "automatico");
+      assert.equal(tepAnnualAfter.origen, "manual");
       assert.equal(tepAnnualAfter.rite_cuatrimestre_2, "TEA");
 
       // 18. La nota final anual debe reemplazar el promedio 6 por la
