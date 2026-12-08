@@ -41,6 +41,8 @@ process.on("SIGINT", () => shutdown("SIGINT"));
 process.on("SIGTERM", () => shutdown("SIGTERM"));
 
 process.on("unhandledRejection", (reason) => {
+  process.exitCode = 1;
+
   console.error("Promesa rechazada sin manejar:", {
     name: reason instanceof Error ? reason.name : typeof reason,
     code: reason instanceof Error ? reason.code : undefined,
