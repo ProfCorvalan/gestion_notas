@@ -2,7 +2,7 @@ import nodemailer from "nodemailer";
 
 let transporter;
 
-const createProductionTransporter = () => {
+const createSmtpTransporter = () => {
   const requiredVariables = [
     "SMTP_HOST",
     "SMTP_PORT",
@@ -39,9 +39,7 @@ const createProductionTransporter = () => {
 };
 
 export const getEmailTransporter = async () => {
-  if (transporter) {
-    return transporter;
-  }
+  if (transporter) return transporter;
 
   const smtpConfigured = [
     "SMTP_HOST",
@@ -51,8 +49,8 @@ export const getEmailTransporter = async () => {
     "SMTP_FROM",
   ].some((variable) => process.env[variable]);
 
-  if (process.env.NODE_ENV === "production" || smtpConfigured) {
-    transporter = createProductionTransporter();
+  if (smtpConfigured) {
+    transporter = createSmtpTransporter();
     return transporter;
   }
 
@@ -71,7 +69,43 @@ export const getEmailTransporter = async () => {
   return transporter;
 };
 
+const sendWithResend = async ({ to, subject, text, html }) => {
+  const { RESEND_API_KEY, RESEND_FROM } = process.env;
+
+  if (!RESEND_API_KEY || !RESEND_FROM) {
+    throw new Error("Falta configurar RESEND_API_KEY o RESEND_FROM");
+  }
+
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${RESEND_API_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      from: RESEND_FROM,
+      to: [to],
+      subject,
+      text,
+      html,
+    }),
+    signal: AbortSignal.timeout(10000),
+  });
+
+  if (!response.ok) {
+    const error = new Error("Resend rechazó el envío del correo");
+    error.code = `RESEND_HTTP_${response.status}`;
+    throw error;
+  }
+
+  return response.json();
+};
+
 export const sendEmail = async ({ to, subject, text, html }) => {
+  if (process.env.NODE_ENV === "production") {
+    return sendWithResend({ to, subject, text, html });
+  }
+
   const mailer = await getEmailTransporter();
 
   const info = await mailer.sendMail({
@@ -84,9 +118,7 @@ export const sendEmail = async ({ to, subject, text, html }) => {
     html,
   });
 
-  if (process.env.NODE_ENV !== "production") {
-    console.log("Correo de prueba:", nodemailer.getTestMessageUrl(info));
-  }
+  console.log("Correo de prueba:", nodemailer.getTestMessageUrl(info));
 
   return info;
 };

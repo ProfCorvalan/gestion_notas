@@ -18,6 +18,10 @@ if (!["development", "production", "test"].includes(NODE_ENV)) {
   throw new Error("NODE_ENV debe ser development, production o test");
 }
 
+if (NODE_ENV === "production") {
+  app.set("trust proxy", 1);
+}
+
 const FRONTEND_URL = process.env.FRONTEND_URL;
 
 if (NODE_ENV === "production" && !FRONTEND_URL) {
