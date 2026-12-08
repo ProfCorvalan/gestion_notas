@@ -43,12 +43,10 @@ export const closeAnnualRite = async (req, res) => {
 
 export const reopenAnnualRite = async (req, res) => {
   const { courseId } = req.validated.params;
-  const { motivo } = req.validated.body;
 
   const result = await riteAnnualService.reopenAnnualRite(
     courseId,
     req.user.id,
-    motivo,
   );
 
   res.status(200).json({

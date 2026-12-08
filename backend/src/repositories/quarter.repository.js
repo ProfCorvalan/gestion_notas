@@ -1,5 +1,6 @@
 import { pool } from "../config/database.js";
 import { updateAutomaticRite } from "./rite.repository.js";
+import { recalculateAnnualRite } from "./riteAnnual.repository.js";
 
 export const findQuartersByCourse = async (courseId) => {
   const [rows] = await pool.execute(
@@ -140,6 +141,10 @@ export const updateQuarterStatus = async (
         quarter,
       ],
     );
+
+    if (newStatus === "cerrado" && Number(quarter) === 2) {
+      await recalculateAnnualRite(connection, courseId);
+    }
 
     await connection.execute(
       `INSERT INTO auditoria_cuatrimestre (

@@ -132,6 +132,37 @@ export async function getAnnualRiteByCourse(courseId) {
   return response.data;
 }
 
+// Modificar manualmente el RITE anual de un alumno.
+export async function setAnnualRite(courseId, enrollmentId, status) {
+  const response = await apiRequest(
+    `/cursos/${courseId}/inscripciones/${enrollmentId}/rite-anual`,
+    {
+      method: "PUT",
+      body: JSON.stringify({ estado: status }),
+    },
+  );
+
+  return response.data;
+}
+
+// Cerrar el registro anual.
+export async function closeAnnualRite(courseId) {
+  const response = await apiRequest(`/cursos/${courseId}/rite-anual/cerrar`, {
+    method: "PATCH",
+  });
+
+  return response.data;
+}
+
+// Reabrir el registro anual.
+export async function reopenAnnualRite(courseId) {
+  const response = await apiRequest(`/cursos/${courseId}/rite-anual/reabrir`, {
+    method: "PATCH",
+  });
+
+  return response.data;
+}
+
 // Crear evaluación
 export async function createEvaluation(courseId, evaluationData) {
   const response = await apiRequest(`/cursos/${courseId}/evaluaciones`, {

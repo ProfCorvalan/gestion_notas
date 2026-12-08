@@ -16,7 +16,10 @@ export function useCourseDetail(courseId) {
   const [students, setStudents] = useState([]);
   const [evaluations, setEvaluations] = useState([]);
   const [notes, setNotes] = useState([]);
-  const [annualRite, setAnnualRite] = useState([]);
+  const [annualRite, setAnnualRite] = useState({
+    estado_registro_anual: null,
+    alumnos: [],
+  });
   const [quarters, setQuarters] = useState([]);
   const [quarterRite, setQuarterRite] = useState({
     1: [],
@@ -46,7 +49,11 @@ export function useCourseDetail(courseId) {
 
   const refreshAnnualRite = useCallback(async () => {
     const data = await getAnnualRiteByCourse(courseId);
-    setAnnualRite(Array.isArray(data) ? data : []);
+
+    setAnnualRite({
+      estado_registro_anual: data?.estado_registro_anual ?? null,
+      alumnos: Array.isArray(data?.alumnos) ? data.alumnos : [],
+    });
   }, [courseId]);
 
   const refreshQuarters = useCallback(async () => {
@@ -107,7 +114,12 @@ export function useCourseDetail(courseId) {
     setStudents(Array.isArray(studentsData) ? studentsData : []);
     setEvaluations(Array.isArray(evaluationsData) ? evaluationsData : []);
     setNotes(Array.isArray(notesData) ? notesData : []);
-    setAnnualRite(Array.isArray(annualRiteData) ? annualRiteData : []);
+    setAnnualRite({
+      estado_registro_anual: annualRiteData?.estado_registro_anual ?? null,
+      alumnos: Array.isArray(annualRiteData?.alumnos)
+        ? annualRiteData.alumnos
+        : [],
+    });
     setQuarters(Array.isArray(quartersData) ? quartersData : []);
     setQuarterRite({
       1: Array.isArray(firstQuarterRite) ? firstQuarterRite : [],

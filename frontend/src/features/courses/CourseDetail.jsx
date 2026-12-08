@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 
 import { useCourseDetail } from "./useCourseDetail.js";
 import CourseGradeGrid from "./components/CourseGradeGrid.jsx";
+import AnnualRiteGrid from "./components/AnnualRiteGrid.jsx";
 import EvaluationForm from "./components/EvaluationForm.jsx";
 import DeleteEvaluationModal from "./components/DeleteEvaluationModal.jsx";
 import QuarterStatusModal from "./components/QuarterStatusModal.jsx";
@@ -17,6 +18,9 @@ import {
   updateQuarterModality,
   setManualRite,
   upsertIntensification,
+  setAnnualRite,
+  closeAnnualRite,
+  reopenAnnualRite,
 } from "./courseService.js";
 
 import { createStudentInCourse } from "../students/studentService.js";
@@ -44,6 +48,7 @@ function CourseDetail() {
     refreshQuarters,
     refreshQuarterRite,
     refreshQuarterIntensifications,
+    refreshAnnualRite,
   } = useCourseDetail(courseId);
 
   const [showStudentForm, setShowStudentForm] = useState(false);
@@ -66,6 +71,18 @@ function CourseDetail() {
 
   const studentSectionRef = useRef(null);
 
+  const isAnnualRiteAvailable = [1, 2].every((quarter) =>
+    quarters.some(
+      (item) =>
+        Number(item.cuatrimestre) === quarter && item.estado === "cerrado",
+    ),
+  );
+
+  const visibleActiveTab =
+    activeTab === "rite-anual" && !isAnnualRiteAvailable
+      ? "cuatrimestre-1"
+      : activeTab;
+
   useEffect(() => {
     if (!showStudentForm) return;
 
@@ -83,9 +100,9 @@ function CourseDetail() {
   }, [showStudentForm]);
 
   const activeQuarter =
-    activeTab === "cuatrimestre-1"
+    visibleActiveTab === "cuatrimestre-1"
       ? 1
-      : activeTab === "cuatrimestre-2"
+      : visibleActiveTab === "cuatrimestre-2"
         ? 2
         : null;
 
@@ -167,6 +184,7 @@ function CourseDetail() {
         refreshNotes(),
         refreshQuarterRite(),
         refreshQuarters(),
+        refreshAnnualRite(),
       ]);
 
       setSelectedEvaluation(null);
@@ -200,7 +218,26 @@ function CourseDetail() {
   const handleIntensificationSaved = async (enrollmentId, grade) => {
     await upsertIntensification(courseId, activeQuarter, enrollmentId, grade);
 
-    await Promise.all([refreshQuarterRite(), refreshQuarterIntensifications()]);
+    await Promise.all([
+      refreshQuarterRite(),
+      refreshQuarterIntensifications(),
+      refreshAnnualRite(),
+    ]);
+  };
+
+  const handleAnnualRiteSaved = async (enrollmentId, status) => {
+    await setAnnualRite(courseId, enrollmentId, status);
+    await refreshAnnualRite();
+  };
+
+  const handleAnnualRiteClose = async () => {
+    await closeAnnualRite(courseId);
+    await refreshAnnualRite();
+  };
+
+  const handleAnnualRiteReopen = async (reason) => {
+    await reopenAnnualRite(courseId, reason);
+    await refreshAnnualRite();
   };
 
   const handleQuarterStatusOpen = () => {
@@ -228,7 +265,11 @@ function CourseDetail() {
         await reopenQuarter(courseId, activeQuarter);
       }
 
-      await Promise.all([refreshQuarters(), refreshQuarterRite()]);
+      await Promise.all([
+        refreshQuarters(),
+        refreshQuarterRite(),
+        refreshAnnualRite(),
+      ]);
 
       setQuarterAction(null);
     } catch (err) {
@@ -241,6 +282,8 @@ function CourseDetail() {
   };
 
   const handleTabChange = (tab) => {
+    if (tab === "rite-anual" && !isAnnualRiteAvailable) return;
+
     setActiveTab(tab);
     setShowEvaluationForm(false);
   };
@@ -338,8 +381,8 @@ function CourseDetail() {
         >
           <button
             type="button"
-            className={activeTab === "cuatrimestre-1" ? "active" : ""}
-            aria-selected={activeTab === "cuatrimestre-1"}
+            className={visibleActiveTab === "cuatrimestre-1" ? "active" : ""}
+            aria-selected={visibleActiveTab === "cuatrimestre-1"}
             onClick={() => handleTabChange("cuatrimestre-1")}
           >
             1.º cuatrimestre
@@ -347,21 +390,23 @@ function CourseDetail() {
 
           <button
             type="button"
-            className={activeTab === "cuatrimestre-2" ? "active" : ""}
-            aria-selected={activeTab === "cuatrimestre-2"}
+            className={visibleActiveTab === "cuatrimestre-2" ? "active" : ""}
+            aria-selected={visibleActiveTab === "cuatrimestre-2"}
             onClick={() => handleTabChange("cuatrimestre-2")}
           >
             2.º cuatrimestre
           </button>
 
-          <button
-            type="button"
-            className={activeTab === "rite-anual" ? "active" : ""}
-            aria-selected={activeTab === "rite-anual"}
-            onClick={() => handleTabChange("rite-anual")}
-          >
-            RITE final
-          </button>
+          {isAnnualRiteAvailable && (
+            <button
+              type="button"
+              className={visibleActiveTab === "rite-anual" ? "active" : ""}
+              aria-selected={visibleActiveTab === "rite-anual"}
+              onClick={() => handleTabChange("rite-anual")}
+            >
+              RITE final
+            </button>
+          )}
         </nav>
 
         <div className="course-detail-student-filter">
@@ -390,6 +435,7 @@ function CourseDetail() {
             )}
           </div>
         </div>
+
         {activeQuarter !== null && (
           <>
             {showEvaluationForm && (
@@ -424,11 +470,14 @@ function CourseDetail() {
           </>
         )}
 
-        {activeTab === "rite-anual" && (
-          <section className="course-grade-grid">
-            <h2>RITE final</h2>
-            <p>{annualRite.length} registros</p>
-          </section>
+        {visibleActiveTab === "rite-anual" && (
+          <AnnualRiteGrid
+            annualRite={annualRite}
+            studentSearch={studentSearch}
+            onSaveManualRite={handleAnnualRiteSaved}
+            onCloseAnnualRite={handleAnnualRiteClose}
+            onReopenAnnualRite={handleAnnualRiteReopen}
+          />
         )}
       </section>
 

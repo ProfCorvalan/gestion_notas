@@ -1,0 +1,285 @@
+.annual-rite-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.annual-rite-grid-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.annual-rite-grid-header h2 {
+  margin: 0;
+}
+
+.annual-rite-grid-header p {
+  margin: 0.25rem 0 0;
+  color: var(--color-text-secondary);
+  font-size: 0.875rem;
+}
+
+.annual-rite-grid-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.annual-rite-grid-status {
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+}
+
+.annual-rite-grid-status strong {
+  color: var(--color-text);
+}
+
+.annual-rite-grid-button,
+.annual-rite-grid-edit {
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  padding: 0.5rem 0.75rem;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.875rem;
+}
+
+.annual-rite-grid-button:hover,
+.annual-rite-grid-edit:hover {
+  background: var(--color-background);
+}
+
+.annual-rite-grid-scroll {
+  width: 100%;
+  overflow: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+}
+
+.annual-rite-grid-table {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.9rem;
+}
+
+.annual-rite-grid-table th,
+.annual-rite-grid-table td {
+  min-width: 110px;
+  padding: 0.65rem 0.75rem;
+  border-right: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+  text-align: center;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.annual-rite-grid-table th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--color-surface);
+  font-weight: 600;
+}
+
+.annual-rite-grid-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.annual-rite-grid-table th:last-child,
+.annual-rite-grid-table td:last-child {
+  border-right: 0;
+}
+
+.annual-rite-grid-number {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  min-width: 52px !important;
+  width: 52px;
+  background: var(--color-surface);
+}
+
+.annual-rite-grid-student {
+  position: sticky;
+  left: 52px;
+  z-index: 3;
+  min-width: 190px !important;
+  text-align: left !important;
+  background: var(--color-surface);
+}
+
+.annual-rite-grid-table thead .annual-rite-grid-number,
+.annual-rite-grid-table thead .annual-rite-grid-student {
+  z-index: 4;
+}
+
+.annual-rite-grid-table tbody tr:hover td {
+  background: var(--color-background);
+}
+
+.annual-rite-grid-table tbody tr:hover .annual-rite-grid-number,
+.annual-rite-grid-table tbody tr:hover .annual-rite-grid-student {
+  background: var(--color-background);
+}
+
+.annual-rite-grid-grade {
+  font-variant-numeric: tabular-nums;
+}
+
+.annual-rite-grid-empty {
+  padding: 1.5rem !important;
+  color: var(--color-text-secondary);
+  text-align: center !important;
+}
+
+.annual-rite-grid-message {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 0.9rem;
+}
+
+/* Modales */
+
+.annual-rite-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgb(15 23 42 / 45%);
+}
+
+.annual-rite-modal {
+  width: 100%;
+  max-width: 440px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+  box-shadow: 0 12px 40px rgb(15 23 42 / 18%);
+}
+
+.annual-rite-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.annual-rite-modal-header h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.annual-rite-modal-header button {
+  border: 0;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 1.5rem;
+  cursor: pointer;
+}
+
+.annual-rite-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1.25rem;
+}
+
+.annual-rite-modal-body p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.annual-rite-modal-body label {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.annual-rite-modal-body select,
+.annual-rite-modal-body textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.annual-rite-modal-body textarea {
+  resize: vertical;
+}
+
+.annual-rite-modal-body small {
+  color: var(--color-text-secondary);
+  text-align: right;
+}
+
+.annual-rite-modal-error {
+  color: #b91c1c;
+  font-size: 0.875rem;
+}
+
+.annual-rite-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.annual-rite-modal-actions button {
+  padding: 0.55rem 0.85rem;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.annual-rite-modal-actions button:last-child {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: white;
+}
+
+.annual-rite-modal-actions button:disabled,
+.annual-rite-modal-header button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+@media (max-width: 640px) {
+  .annual-rite-grid-header {
+    align-items: flex-start;
+  }
+
+  .annual-rite-grid-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .annual-rite-modal-actions {
+    flex-direction: column-reverse;
+  }
+
+  .annual-rite-modal-actions button {
+    width: 100%;
+  }
+}

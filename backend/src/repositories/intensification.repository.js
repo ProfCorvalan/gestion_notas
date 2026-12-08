@@ -1,5 +1,6 @@
 import { pool } from "../config/database.js";
 import { updateAutomaticRite } from "./rite.repository.js";
+import { recalculateAnnualRite } from "./riteAnnual.repository.js";
 
 export const findIntensificationsByCourseAndQuarter = async (
   courseId,
@@ -146,7 +147,10 @@ export const upsertIntensification = async (
     // 6. Actualizar el RITE automático.
     await updateAutomaticRite(connection, courseId, quarter, enrollmentId);
 
-    // 7. Confirmar la operación.
+    // 7. Recalcular el RITE anual si corresponde.
+    await recalculateAnnualRite(connection, courseId, enrollmentId);
+
+    // 8. Confirmar la operación.
     await connection.commit();
 
     return {

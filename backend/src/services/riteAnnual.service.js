@@ -33,13 +33,12 @@ export const closeAnnualRite = async (courseId, userId) => {
   );
 };
 
-export const reopenAnnualRite = async (courseId, userId, motivo) => {
+export const reopenAnnualRite = async (courseId, userId) => {
   await ensureCourseOwnership(courseId, userId);
 
   return riteAnnualRepository.updateAnnualRiteStatus(
     courseId,
     userId,
     "abierto",
-    motivo,
   );
 };

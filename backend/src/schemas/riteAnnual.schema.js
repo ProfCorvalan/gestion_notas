@@ -52,7 +52,7 @@ export const closeAnnualRiteSchema = z.object({
 
 // Reabrir el registro anual.
 export const reopenAnnualRiteSchema = z.object({
-  body: reopenBodySchema,
+  body: emptyBodySchema,
   params: paramsSchema,
   query: emptyBodySchema,
 });
