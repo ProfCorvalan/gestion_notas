@@ -16,7 +16,7 @@ Content-Type: application/json
 }
 HTTP 201
 [Captures]
-email_a: jsonpath "$.data.email"
+email_a: jsonpath "$.data.user.email"
 
 POST {{base_url}}/api/auth/login
 Content-Type: application/json
@@ -38,7 +38,7 @@ Content-Type: application/json
 }
 HTTP 201
 [Captures]
-email_b: jsonpath "$.data.email"
+email_b: jsonpath "$.data.user.email"
 
 POST {{base_url}}/api/auth/login
 Content-Type: application/json
@@ -87,7 +87,7 @@ course_b: jsonpath "$.data.id"
 # 3. CREAR ALUMNOS E INSCRIPCIONES
 # ============================================================
 
-POST {{base_url}}/api/students
+POST {{base_url}}/api/students/courses/{{course_a}}
 Authorization: Bearer {{token_a}}
 Content-Type: application/json
 
@@ -99,7 +99,7 @@ HTTP 201
 [Captures]
 student_a: jsonpath "$.data.id"
 
-POST {{base_url}}/api/students
+POST {{base_url}}/api/students/courses/{{course_b}}
 Authorization: Bearer {{token_b}}
 Content-Type: application/json
 
@@ -110,14 +110,6 @@ Content-Type: application/json
 HTTP 201
 [Captures]
 student_b: jsonpath "$.data.id"
-
-POST {{base_url}}/api/students/{{student_a}}/courses/{{course_a}}
-Authorization: Bearer {{token_a}}
-HTTP 201
-
-POST {{base_url}}/api/students/{{student_b}}/courses/{{course_b}}
-Authorization: Bearer {{token_b}}
-HTTP 201
 
 # Capturar inscripción de A
 GET {{base_url}}/api/cursos/{{course_a}}/students
@@ -307,3 +299,16 @@ HTTP 200
 [Asserts]
 jsonpath "$.data[0].estado" == "sin_nota"
 jsonpath "$.data[0].nota_id" == "{{note_id}}"
+
+# ============================================================
+# 11. ELIMINAR EVALUACIÓN CON NOTAS ASOCIADAS
+# ============================================================
+
+DELETE {{base_url}}/api/cursos/{{course_a}}/evaluaciones/{{evaluation_a}}
+Authorization: Bearer {{token_a}}
+HTTP 200
+
+# Verificar que la evaluación ya no existe
+GET {{base_url}}/api/cursos/{{course_a}}/evaluaciones/{{evaluation_a}}
+Authorization: Bearer {{token_a}}
+HTTP 404

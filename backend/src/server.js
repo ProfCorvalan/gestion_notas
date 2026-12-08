@@ -7,6 +7,7 @@ import { pool } from "./config/database.js";
 import apiRoutes from "./routes/index.js";
 import { notFound } from "./middlewares/not-found.middleware.js";
 import { errorHandler } from "./middlewares/error.middleware.js";
+import cookieParser from "cookie-parser";
 
 const app = express();
 const PORT = process.env.PORT ? Number(process.env.PORT) : 3000;
@@ -38,8 +39,9 @@ app.use(
 app.use(
   cors({
     origin: FRONTEND_URL || "http://localhost:5173",
+    credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
-    allowedHeaders: ["Content-Type", "Authorization"],
+    allowedHeaders: ["Content-Type", "Authorization", "X-CSRF-Token"],
   }),
 );
 
@@ -48,6 +50,9 @@ app.use(morgan(NODE_ENV === "production" ? "combined" : "dev"));
 
 // Interpretación de JSON
 app.use(express.json({ limit: "10kb" }));
+
+// Lectura de cookies
+app.use(cookieParser());
 
 // Rutas de la API
 app.use("/api", apiRoutes);

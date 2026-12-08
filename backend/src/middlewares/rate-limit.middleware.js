@@ -15,7 +15,7 @@ export const loginLimiter = rateLimit({
 
 export const registerLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
-  limit: 5,
+  limit: process.env.NODE_ENV === "production" ? 5 : 100,
   standardHeaders: "draft-8",
   legacyHeaders: false,
   message: {
@@ -32,5 +32,17 @@ export const passwordResetLimiter = rateLimit({
   message: {
     status: "error",
     message: "Demasiados intentos. Intentá nuevamente más tarde.",
+  },
+});
+
+export const refreshLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    status: "error",
+    message:
+      "Demasiadas solicitudes de renovación. Intentá nuevamente más tarde.",
   },
 });

@@ -1,5 +1,6 @@
+
 # ============================================================
-# EVALUACIONES - CRUD Y AISLAMIENTO ENTRE DOCENTES
+# EVALUACIONES - CRUD, VALIDACIONES Y AISLAMIENTO
 # ============================================================
 
 # DOCENTE A: registro y login
@@ -92,7 +93,7 @@ Content-Type: application/json
 }
 HTTP 404
 
-# A: crear evaluación original
+# A: crear evaluación original en el primer cuatrimestre
 POST {{base_url}}/api/cursos/{{course_a}}/evaluaciones
 Authorization: Bearer {{token_a}}
 Content-Type: application/json
@@ -107,13 +108,37 @@ HTTP 201
 [Captures]
 evaluation_a: jsonpath "$.data.id"
 
+# A: crear evaluación original en el segundo cuatrimestre
+POST {{base_url}}/api/cursos/{{course_a}}/evaluaciones
+Authorization: Bearer {{token_a}}
+Content-Type: application/json
+
+{
+  "cuatrimestre": 2,
+  "titulo": "Evaluación segundo cuatrimestre",
+  "fecha": "2026-08-15",
+  "orden": 1
+}
+HTTP 201
+[Captures]
+evaluation_second_quarter: jsonpath "$.data.id"
+
 # A: listar evaluaciones
 GET {{base_url}}/api/cursos/{{course_a}}/evaluaciones
 Authorization: Bearer {{token_a}}
 HTTP 200
+[Captures]
+recovery_a: jsonpath "$.data[1].id"
 [Asserts]
-jsonpath "$.data" count == 1
+jsonpath "$.data" count == 4
 jsonpath "$.data[0].id" == "{{evaluation_a}}"
+jsonpath "$.data[0].tipo" == "original"
+jsonpath "$.data[1].tipo" == "recuperatorio"
+jsonpath "$.data[1].evaluacion_base_id" == "{{evaluation_a}}"
+jsonpath "$.data[2].id" == "{{evaluation_second_quarter}}"
+jsonpath "$.data[2].tipo" == "original"
+jsonpath "$.data[3].tipo" == "recuperatorio"
+jsonpath "$.data[3].evaluacion_base_id" == "{{evaluation_second_quarter}}"
 
 # A: consultar evaluación
 GET {{base_url}}/api/cursos/{{course_a}}/evaluaciones/{{evaluation_a}}
@@ -164,22 +189,34 @@ Content-Type: application/json
 }
 HTTP 400
 
-# A: crear recuperatorio válido
+
+# A: rechazar recuperatorio basado en otro recuperatorio
 POST {{base_url}}/api/cursos/{{course_a}}/evaluaciones
 Authorization: Bearer {{token_a}}
 Content-Type: application/json
 
 {
   "cuatrimestre": 1,
-  "titulo": "Recuperatorio diagnóstico",
-  "fecha": "2026-03-27",
-  "orden": 3,
+  "titulo": "Recuperatorio de recuperatorio",
+  "fecha": "2026-03-29",
   "tipo": "recuperatorio",
-  "evaluacion_base_id": "{{evaluation_a}}"
+  "evaluacion_base_id": "{{recovery_a}}"
 }
-HTTP 201
-[Captures]
-recovery_a: jsonpath "$.data.id"
+HTTP 409
+
+# A: rechazar recuperatorio basado en evaluación de otro cuatrimestre
+POST {{base_url}}/api/cursos/{{course_a}}/evaluaciones
+Authorization: Bearer {{token_a}}
+Content-Type: application/json
+
+{
+  "cuatrimestre": 1,
+  "titulo": "Recuperatorio de otro cuatrimestre",
+  "fecha": "2026-03-30",
+  "tipo": "recuperatorio",
+  "evaluacion_base_id": "{{evaluation_second_quarter}}"
+}
+HTTP 404
 
 # A: impedir segundo recuperatorio para la misma evaluación
 POST {{base_url}}/api/cursos/{{course_a}}/evaluaciones
@@ -194,16 +231,6 @@ Content-Type: application/json
   "evaluacion_base_id": "{{evaluation_a}}"
 }
 HTTP 409
-
-# A: impedir eliminar original con recuperatorio asociado
-DELETE {{base_url}}/api/cursos/{{course_a}}/evaluaciones/{{evaluation_a}}
-Authorization: Bearer {{token_a}}
-HTTP 409
-
-# A: eliminar recuperatorio
-DELETE {{base_url}}/api/cursos/{{course_a}}/evaluaciones/{{recovery_a}}
-Authorization: Bearer {{token_a}}
-HTTP 200
 
 # B: no puede consultar evaluación de A
 GET {{base_url}}/api/cursos/{{course_a}}/evaluaciones/{{evaluation_a}}
@@ -232,20 +259,29 @@ DELETE {{base_url}}/api/cursos/{{course_a}}/evaluaciones/{{evaluation_a}}
 Authorization: Bearer {{token_b}}
 HTTP 404
 
-# A: verificar que la evaluación sigue existiendo
+# A: verificar que la evaluación original sigue existiendo
 GET {{base_url}}/api/cursos/{{course_a}}/evaluaciones/{{evaluation_a}}
 Authorization: Bearer {{token_a}}
 HTTP 200
 [Asserts]
 jsonpath "$.data.titulo" == "Evaluación diagnóstica modificada"
 
-# A: eliminar evaluación
+# A: eliminar evaluación original y recuperatorio asociado
 DELETE {{base_url}}/api/cursos/{{course_a}}/evaluaciones/{{evaluation_a}}
 Authorization: Bearer {{token_a}}
 HTTP 200
 
-# A: verificar eliminación
+# A: verificar eliminación de evaluación original
 GET {{base_url}}/api/cursos/{{course_a}}/evaluaciones/{{evaluation_a}}
 Authorization: Bearer {{token_a}}
 HTTP 404
 
+# A: verificar eliminación del recuperatorio asociado
+GET {{base_url}}/api/cursos/{{course_a}}/evaluaciones/{{recovery_a}}
+Authorization: Bearer {{token_a}}
+HTTP 404
+
+# A: verificar que la evaluación del segundo cuatrimestre sigue existiendo
+GET {{base_url}}/api/cursos/{{course_a}}/evaluaciones/{{evaluation_second_quarter}}
+Authorization: Bearer {{token_a}}
+HTTP 200

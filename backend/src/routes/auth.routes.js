@@ -7,6 +7,8 @@ import {
   removeAccount,
   forgotPassword,
   resetPassword,
+  refreshSession,
+  logout,
 } from "../controllers/auth.controller.js";
 
 import { validate } from "../middlewares/validate.middleware.js";
@@ -15,6 +17,7 @@ import {
   loginLimiter,
   registerLimiter,
   passwordResetLimiter,
+  refreshLimiter,
 } from "../middlewares/rate-limit.middleware.js";
 
 import {
@@ -32,6 +35,10 @@ const router = Router();
 router.post("/register", registerLimiter, validate(registerSchema), register);
 
 router.post("/login", loginLimiter, validate(loginSchema), login);
+
+router.post("/refresh", refreshLimiter, refreshSession);
+
+router.post("/logout", logout);
 
 router.post(
   "/forgot-password",

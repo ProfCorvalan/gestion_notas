@@ -30,7 +30,7 @@ Content-Type: application/json
 HTTP 201
 
 [Captures]
-email: jsonpath "$.data.email"
+email: jsonpath "$.data.user.email"
 
 # 4. Iniciar sesión
 POST {{base_url}}/api/auth/login

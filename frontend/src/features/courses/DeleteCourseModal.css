@@ -5,83 +5,191 @@
   display: grid;
   place-items: center;
   padding: 1rem;
-  background: rgb(15 23 42 / 45%);
-  backdrop-filter: blur(3px);
+  background: rgb(24 24 27 / 45%);
 }
 
 .delete-modal {
   width: 100%;
-  max-width: 440px;
-  padding: 2rem;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  box-shadow: 0 20px 50px rgb(15 23 42 / 18%);
-  animation: delete-modal-appear 180ms ease-out;
+  max-width: 28rem;
+  background: var(--color-surface, #ffffff);
+  color: var(--color-text, #18181b);
+  border: 1px solid var(--color-border, #e4e4e7);
+  border-radius: var(--radius-sm, 4px);
+  overflow: hidden;
 }
 
-.delete-modal-icon {
+.delete-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1.15rem;
+  background: var(--color-background);
+  border-bottom: 1px solid var(--color-border, #e4e4e7);
+}
+
+.delete-modal-header h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.delete-modal-close {
   display: grid;
   place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  margin-bottom: 1.25rem;
-  color: #b91c1c;
-  background: #fee2e2;
-  border-radius: 50%;
-  font-size: 1.5rem;
-  font-weight: 700;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  color: var(--color-muted, #52525b);
+  font-size: 1.125rem;
+  line-height: 1;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm, 4px);
+  cursor: pointer;
 }
 
-.delete-modal h2 {
-  margin: 0 0 0.75rem;
-  font-size: 1.25rem;
-  font-weight: 650;
+.delete-modal-close:hover:not(:disabled) {
+  color: var(--color-text, #18181b);
+  background: var(--color-surface, #ffffff);
+  border-color: var(--color-border, #e4e4e7);
 }
 
-.delete-modal p {
+.delete-modal-close:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.delete-modal-body {
+  display: grid;
+  gap: 0.85rem;
+  padding: 1rem 1.15rem;
+}
+
+.delete-modal-lead {
   margin: 0;
-  color: var(--color-muted);
-  line-height: 1.6;
+  color: var(--color-text, #18181b);
+  font-size: 0.875rem;
+  line-height: 1.45;
 }
 
-.delete-modal-warning {
-  margin-top: 1rem !important;
-  padding: 0.875rem;
-  background: #fef2f2;
-  border-radius: var(--radius-sm);
-  color: #991b1b !important;
+.delete-modal-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+  background: var(--color-background);
+  border: 1px solid var(--color-border, #e4e4e7);
+  border-radius: var(--radius-sm, 4px);
+}
+
+.delete-modal-meta > div {
+  padding: 0.5rem 0.7rem;
+  border-bottom: 1px solid var(--color-border, #e4e4e7);
+}
+
+.delete-modal-meta > div:nth-child(odd) {
+  border-right: 1px solid var(--color-border, #e4e4e7);
+}
+
+.delete-modal-meta > div:nth-last-child(-n + 2) {
+  border-bottom: 0;
+}
+
+.delete-modal-meta dt {
+  color: var(--color-muted, #52525b);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.delete-modal-meta dd {
+  margin: 0.15rem 0 0;
+  color: var(--color-text, #18181b);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.modal-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.delete-modal-impact {
+  margin: 0;
+  padding-left: 0.7rem;
+  color: var(--color-muted, #52525b);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  border-left: 2px solid #b91c1c;
+}
+
+.delete-modal-field {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.delete-modal-field label {
+  color: var(--color-text, #18181b);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.delete-modal-field input {
+  width: 100%;
+  min-height: 2.25rem;
+  padding: 0.45rem 0.65rem;
+  color: var(--color-text, #18181b);
   font-size: 0.875rem;
+  background: var(--color-surface, #ffffff);
+  border: 1px solid var(--color-border, #e4e4e7);
+  border-radius: var(--radius-sm, 4px);
+}
+
+.delete-modal-field input:focus-visible {
+  outline: 2px solid var(--color-primary, #18181b);
+  outline-offset: 1px;
+}
+
+.delete-modal-field input:disabled {
+  background: var(--color-background);
+  opacity: 0.7;
 }
 
 .delete-modal-error {
-  margin-top: 1rem !important;
-  color: #b91c1c !important;
-  font-size: 0.875rem;
+  margin: 0;
+  padding: 0.55rem 0.7rem;
+  color: #991b1b;
+  font-size: 0.8125rem;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: var(--radius-sm, 4px);
 }
 
 .delete-modal-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 0.75rem;
-  margin-top: 1.75rem;
+  gap: 0.5rem;
+  padding: 0.75rem 1.15rem;
+  background: var(--color-background);
+  border-top: 1px solid var(--color-border, #e4e4e7);
 }
 
 .delete-modal-actions button {
-  min-height: 2.5rem;
-  padding: 0.625rem 1rem;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
+  min-height: 2.15rem;
+  padding: 0.4rem 0.8rem;
+  font-size: 0.8125rem;
   font-weight: 600;
-  transition:
-    background 150ms ease,
-    border-color 150ms ease;
+  border-radius: var(--radius-sm, 4px);
+  cursor: pointer;
 }
 
 .delete-modal-cancel {
-  color: var(--color-text);
-  background: var(--color-surface);
-  border-color: var(--color-border) !important;
+  color: var(--color-text, #18181b);
+  background: var(--color-surface, #ffffff);
+  border: 1px solid var(--color-border, #e4e4e7);
 }
 
 .delete-modal-cancel:hover:not(:disabled) {
@@ -90,11 +198,13 @@
 
 .delete-modal-confirm {
   color: #ffffff;
-  background: #dc2626;
+  background: #b91c1c;
+  border: 1px solid #b91c1c;
 }
 
 .delete-modal-confirm:hover:not(:disabled) {
-  background: #b91c1c;
+  background: #991b1b;
+  border-color: #991b1b;
 }
 
 .delete-modal-actions button:disabled {
@@ -102,20 +212,22 @@
   opacity: 0.6;
 }
 
-@keyframes delete-modal-appear {
-  from {
-    opacity: 0;
-    transform: translateY(8px) scale(0.98);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
+.delete-modal-header button:focus-visible,
+.delete-modal-actions button:focus-visible {
+  outline: 2px solid var(--color-primary, #18181b);
+  outline-offset: 1px;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .delete-modal {
-    animation: none;
+@media (max-width: 30rem) {
+  .delete-modal-meta {
+    grid-template-columns: 1fr;
+  }
+
+  .delete-modal-meta > div:nth-child(odd) {
+    border-right: 0;
+  }
+
+  .delete-modal-meta > div:not(:last-child) {
+    border-bottom: 1px solid var(--color-border, #e4e4e7);
   }
 }

@@ -7,6 +7,12 @@ import {
   deleteUserAccount,
 } from "../repositories/user.repository.js";
 
+import { createSession } from "../repositories/session.repository.js";
+import {
+  generateSessionToken,
+  hashSessionToken,
+} from "./session-token.service.js";
+
 import { hashPassword, verifyPassword } from "./password.service.js";
 import { generateAccessToken } from "../config/jwt.js";
 
@@ -21,9 +27,35 @@ export const registerUser = async ({ email, password }) => {
 
   const passwordHash = await hashPassword(password);
 
+  const refreshToken = generateSessionToken();
+  const csrfToken = generateSessionToken();
+  const sessionId = generateSessionToken();
+
+  const connection = await pool.getConnection();
+
   try {
-    return await createUser(email, passwordHash);
+    await connection.beginTransaction();
+
+    const user = await createUser(connection, email, passwordHash);
+
+    await createSession(connection, {
+      id: sessionId,
+      refreshHash: hashSessionToken(refreshToken),
+      csrfHash: hashSessionToken(csrfToken),
+      userId: user.id,
+    });
+
+    await connection.commit();
+
+    return {
+      user,
+      accessToken: generateAccessToken(user),
+      refreshToken,
+      csrfToken,
+    };
   } catch (error) {
+    await connection.rollback();
+
     if (error.code === "ER_DUP_ENTRY") {
       const conflict = new Error("El email ya está registrado");
       conflict.statusCode = 409;
@@ -31,6 +63,8 @@ export const registerUser = async ({ email, password }) => {
     }
 
     throw error;
+  } finally {
+    connection.release();
   }
 };
 
@@ -54,12 +88,36 @@ export const loginUser = async ({ email, password }) => {
     token_version: user.token_version,
   };
 
-  const accessToken = generateAccessToken(authenticatedUser);
+  const refreshToken = generateSessionToken();
+  const csrfToken = generateSessionToken();
+  const sessionId = generateSessionToken();
 
-  return {
-    user: authenticatedUser,
-    accessToken,
-  };
+  const connection = await pool.getConnection();
+
+  try {
+    await connection.beginTransaction();
+
+    await createSession(connection, {
+      id: sessionId,
+      refreshHash: hashSessionToken(refreshToken),
+      csrfHash: hashSessionToken(csrfToken),
+      userId: user.id,
+    });
+
+    await connection.commit();
+
+    return {
+      user: authenticatedUser,
+      accessToken: generateAccessToken(authenticatedUser),
+      refreshToken,
+      csrfToken,
+    };
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
 };
 
 export const deleteAccount = async (userId, password) => {

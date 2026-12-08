@@ -11,7 +11,7 @@ Content-Type: application/json
 }
 HTTP 201
 [Captures]
-email_a: jsonpath "$.data.email"
+email_a: jsonpath "$.data.user.email"
 
 # Login docente A
 POST {{base_url}}/api/auth/login
@@ -36,7 +36,7 @@ Content-Type: application/json
 }
 HTTP 201
 [Captures]
-email_b: jsonpath "$.data.email"
+email_b: jsonpath "$.data.user.email"
 
 # Login docente B
 POST {{base_url}}/api/auth/login

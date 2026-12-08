@@ -1,4 +1,3 @@
-
 POST {{base_url}}/api/auth/login
 Content-Type: application/json
 
@@ -16,7 +15,7 @@ Content-Type: application/json
 
 {
   "escuela": "Prueba Concurrencia",
-  "nombre_curso": "6to A",
+  "nombre_curso": "6to A {{run_id}}",
   "materia": "Matemática",
   "anio_lectivo": 2026
 }
@@ -24,7 +23,7 @@ HTTP 201
 [Captures]
 course_id: jsonpath "$.data.id"
 
-POST {{base_url}}/api/students
+POST {{base_url}}/api/students/courses/{{course_id}}
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
@@ -32,10 +31,4 @@ Content-Type: application/json
   "apellido": "Concurrencia",
   "nombre": "Alumno"
 }
-HTTP 201
-[Captures]
-student_id: jsonpath "$.data.id"
-
-POST {{base_url}}/api/students/{{student_id}}/courses/{{course_id}}
-Authorization: Bearer {{token}}
 HTTP 201

@@ -12,7 +12,7 @@ Content-Type: application/json
 }
 HTTP 201
 [Captures]
-test_email: jsonpath "$.data.email"
+test_email: jsonpath "$.data.user.email"
 
 POST {{base_url}}/api/auth/login
 Content-Type: application/json

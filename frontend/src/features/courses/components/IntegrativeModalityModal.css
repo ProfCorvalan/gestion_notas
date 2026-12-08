@@ -1,0 +1,117 @@
+.integrative-modality-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgb(0 0 0 / 45%);
+}
+
+.integrative-modality-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  width: 100%;
+  max-width: 27rem;
+  padding: 1.5rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 15%);
+}
+
+.integrative-modality-header h2 {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 1.1rem;
+}
+
+.integrative-modality-header p,
+.integrative-modality-body p {
+  margin: 0.5rem 0 0;
+  color: var(--color-text-secondary);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.integrative-modality-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.integrative-modality-body label {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.integrative-modality-body select {
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0.5rem 0.7rem;
+  color: var(--color-text);
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: 0.875rem;
+}
+
+.integrative-modality-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.65rem;
+}
+
+.integrative-modality-actions button {
+  min-height: 2.35rem;
+  padding: 0.45rem 0.85rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.integrative-modality-actions button:first-child {
+  color: var(--color-text-secondary);
+  background: transparent;
+}
+
+.integrative-modality-actions button:last-child {
+  color: #fff;
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  font-weight: 600;
+}
+
+.integrative-modality-actions button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.integrative-modality-error {
+  color: var(--color-danger) !important;
+}
+
+.integrative-modality-body select:focus-visible,
+.integrative-modality-actions button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+  .integrative-modality-modal {
+    padding: 1.15rem;
+  }
+
+  .integrative-modality-actions {
+    flex-direction: column-reverse;
+  }
+
+  .integrative-modality-actions button {
+    width: 100%;
+  }
+}

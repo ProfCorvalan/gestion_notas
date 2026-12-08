@@ -1,0 +1,120 @@
+.manual-rite-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgb(15 23 42 / 45%);
+}
+
+.manual-rite-modal {
+  width: 100%;
+  max-width: 440px;
+  overflow: hidden;
+  background: #fff;
+  border-radius: 10px;
+  box-shadow: 0 20px 50px rgb(15 23 42 / 20%);
+}
+
+.manual-rite-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.1rem 1.25rem;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.manual-rite-modal-header h2 {
+  margin: 0;
+  font-size: 1.1rem;
+  color: #1f2937;
+}
+
+.manual-rite-modal-close {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #64748b;
+  font-size: 1.5rem;
+  cursor: pointer;
+}
+
+.manual-rite-modal-body {
+  padding: 1.25rem;
+  color: #374151;
+}
+
+.manual-rite-modal-body > p {
+  margin: 0 0 1rem;
+  line-height: 1.5;
+}
+
+.manual-rite-modal-meta {
+  display: grid;
+  gap: 0.85rem;
+  margin: 0;
+}
+
+.manual-rite-modal-meta dt {
+  margin-bottom: 0.2rem;
+  color: #64748b;
+  font-size: 0.8rem;
+}
+
+.manual-rite-modal-meta dd {
+  margin: 0;
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.manual-rite-modal-error {
+  margin: 1rem 0 0 !important;
+  color: #b91c1c;
+  font-size: 0.9rem;
+}
+
+.manual-rite-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  border-top: 1px solid #e5e7eb;
+}
+
+.manual-rite-modal-actions button {
+  min-height: 38px;
+  padding: 0.5rem 0.9rem;
+  border-radius: 6px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.manual-rite-modal-cancel {
+  border: 1px solid #d1d5db;
+  background: #fff;
+  color: #374151;
+}
+
+.manual-rite-modal-confirm {
+  border: 1px solid #1d4ed8;
+  background: #1d4ed8;
+  color: #fff;
+}
+
+.manual-rite-modal-actions button:disabled,
+.manual-rite-modal-close:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+@media (max-width: 480px) {
+  .manual-rite-modal-actions {
+    flex-direction: column-reverse;
+  }
+
+  .manual-rite-modal-actions button {
+    width: 100%;
+  }
+}

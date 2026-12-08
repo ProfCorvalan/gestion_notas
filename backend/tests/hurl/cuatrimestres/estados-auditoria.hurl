@@ -13,7 +13,7 @@ Content-Type: application/json
 }
 HTTP 201
 [Captures]
-email_a: jsonpath "$.data.email"
+email_a: jsonpath "$.data.user.email"
 
 POST {{base_url}}/api/auth/login
 Content-Type: application/json
@@ -35,7 +35,7 @@ Content-Type: application/json
 }
 HTTP 201
 [Captures]
-email_b: jsonpath "$.data.email"
+email_b: jsonpath "$.data.user.email"
 
 POST {{base_url}}/api/auth/login
 Content-Type: application/json
@@ -97,7 +97,7 @@ jsonpath "$.data[1].estado" == "abierto"
 # 4. CREAR ALUMNO, INSCRIPCION Y EVALUACION
 # ============================================================
 
-POST {{base_url}}/api/students
+POST {{base_url}}/api/students/courses/{{course_a}}
 Authorization: Bearer {{token_a}}
 Content-Type: application/json
 
@@ -105,12 +105,6 @@ Content-Type: application/json
   "apellido": "Pérez",
   "nombre": "Juan"
 }
-HTTP 201
-[Captures]
-student_a: jsonpath "$.data.id"
-
-POST {{base_url}}/api/students/{{student_a}}/courses/{{course_a}}
-Authorization: Bearer {{token_a}}
 HTTP 201
 
 POST {{base_url}}/api/cursos/{{course_a}}/evaluaciones
@@ -183,13 +177,7 @@ Content-Type: application/json
 }
 HTTP 400
 
-# Motivo ausente
-PATCH {{base_url}}/api/cursos/{{course_a}}/cuatrimestres/1/reabrir
-Authorization: Bearer {{token_a}}
-Content-Type: application/json
 
-{}
-HTTP 400
 
 # ============================================================
 # 8. REABRIR CUATRIMESTRE
@@ -199,9 +187,8 @@ PATCH {{base_url}}/api/cursos/{{course_a}}/cuatrimestres/1/reabrir
 Authorization: Bearer {{token_a}}
 Content-Type: application/json
 
-{
-  "motivo": "Corrección de calificaciones"
-}
+{}
+
 HTTP 200
 [Asserts]
 jsonpath "$.data.estado" == "abierto"
@@ -218,9 +205,7 @@ PATCH {{base_url}}/api/cursos/{{course_a}}/cuatrimestres/1/reabrir
 Authorization: Bearer {{token_a}}
 Content-Type: application/json
 
-{
-  "motivo": "Otra reapertura de prueba"
-}
+{}
 HTTP 409
 
 # ============================================================
@@ -253,9 +238,7 @@ PATCH {{base_url}}/api/cursos/{{course_a}}/cuatrimestres/1/reabrir
 Authorization: Bearer {{token_b}}
 Content-Type: application/json
 
-{
-  "motivo": "Intento de reapertura ajena"
-}
+{}
 HTTP 404
 
 # ============================================================

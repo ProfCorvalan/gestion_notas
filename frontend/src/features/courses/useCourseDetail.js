@@ -1,0 +1,175 @@
+import { useCallback, useEffect, useState } from "react";
+
+import {
+  getCourseById,
+  getStudentsByCourse,
+  getEvaluationsByCourse,
+  getNotesByCourse,
+  getAnnualRiteByCourse,
+  getQuartersByCourse,
+  getRiteByQuarter,
+  getIntensificationsByQuarter,
+} from "./courseService.js";
+
+export function useCourseDetail(courseId) {
+  const [course, setCourse] = useState(null);
+  const [students, setStudents] = useState([]);
+  const [evaluations, setEvaluations] = useState([]);
+  const [notes, setNotes] = useState([]);
+  const [annualRite, setAnnualRite] = useState([]);
+  const [quarters, setQuarters] = useState([]);
+  const [quarterRite, setQuarterRite] = useState({
+    1: [],
+    2: [],
+  });
+  const [quarterIntensifications, setQuarterIntensifications] = useState({
+    1: [],
+    2: [],
+  });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const refreshStudents = useCallback(async () => {
+    const data = await getStudentsByCourse(courseId);
+    setStudents(Array.isArray(data) ? data : []);
+  }, [courseId]);
+
+  const refreshEvaluations = useCallback(async () => {
+    const data = await getEvaluationsByCourse(courseId);
+    setEvaluations(Array.isArray(data) ? data : []);
+  }, [courseId]);
+
+  const refreshNotes = useCallback(async () => {
+    const data = await getNotesByCourse(courseId);
+    setNotes(Array.isArray(data) ? data : []);
+  }, [courseId]);
+
+  const refreshAnnualRite = useCallback(async () => {
+    const data = await getAnnualRiteByCourse(courseId);
+    setAnnualRite(Array.isArray(data) ? data : []);
+  }, [courseId]);
+
+  const refreshQuarters = useCallback(async () => {
+    const data = await getQuartersByCourse(courseId);
+    setQuarters(Array.isArray(data) ? data : []);
+  }, [courseId]);
+
+  const refreshQuarterRite = useCallback(async () => {
+    const [firstQuarter, secondQuarter] = await Promise.all([
+      getRiteByQuarter(courseId, 1),
+      getRiteByQuarter(courseId, 2),
+    ]);
+
+    setQuarterRite({
+      1: Array.isArray(firstQuarter) ? firstQuarter : [],
+      2: Array.isArray(secondQuarter) ? secondQuarter : [],
+    });
+  }, [courseId]);
+
+  const refreshQuarterIntensifications = useCallback(async () => {
+    const [firstQuarter, secondQuarter] = await Promise.all([
+      getIntensificationsByQuarter(courseId, 1),
+      getIntensificationsByQuarter(courseId, 2),
+    ]);
+
+    setQuarterIntensifications({
+      1: Array.isArray(firstQuarter) ? firstQuarter : [],
+      2: Array.isArray(secondQuarter) ? secondQuarter : [],
+    });
+  }, [courseId]);
+
+  const refreshCourseDetail = useCallback(async () => {
+    const [
+      courseData,
+      studentsData,
+      evaluationsData,
+      notesData,
+      annualRiteData,
+      quartersData,
+      firstQuarterRite,
+      secondQuarterRite,
+      firstQuarterIntensifications,
+      secondQuarterIntensifications,
+    ] = await Promise.all([
+      getCourseById(courseId),
+      getStudentsByCourse(courseId),
+      getEvaluationsByCourse(courseId),
+      getNotesByCourse(courseId),
+      getAnnualRiteByCourse(courseId),
+      getQuartersByCourse(courseId),
+      getRiteByQuarter(courseId, 1),
+      getRiteByQuarter(courseId, 2),
+      getIntensificationsByQuarter(courseId, 1),
+      getIntensificationsByQuarter(courseId, 2),
+    ]);
+
+    setCourse(courseData);
+    setStudents(Array.isArray(studentsData) ? studentsData : []);
+    setEvaluations(Array.isArray(evaluationsData) ? evaluationsData : []);
+    setNotes(Array.isArray(notesData) ? notesData : []);
+    setAnnualRite(Array.isArray(annualRiteData) ? annualRiteData : []);
+    setQuarters(Array.isArray(quartersData) ? quartersData : []);
+    setQuarterRite({
+      1: Array.isArray(firstQuarterRite) ? firstQuarterRite : [],
+      2: Array.isArray(secondQuarterRite) ? secondQuarterRite : [],
+    });
+    setQuarterIntensifications({
+      1: Array.isArray(firstQuarterIntensifications)
+        ? firstQuarterIntensifications
+        : [],
+      2: Array.isArray(secondQuarterIntensifications)
+        ? secondQuarterIntensifications
+        : [],
+    });
+  }, [courseId]);
+
+  useEffect(() => {
+    let active = true;
+
+    const loadCourseDetail = async () => {
+      setLoading(true);
+      setError("");
+
+      try {
+        await refreshCourseDetail();
+      } catch (err) {
+        if (active) {
+          setError(
+            err?.message || "No se pudo cargar la información del curso.",
+          );
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadCourseDetail();
+
+    return () => {
+      active = false;
+    };
+  }, [refreshCourseDetail]);
+
+  return {
+    course,
+    students,
+    evaluations,
+    notes,
+    annualRite,
+    quarters,
+    quarterRite,
+    quarterIntensifications,
+    loading,
+    error,
+    refreshStudents,
+    refreshEvaluations,
+    refreshNotes,
+    refreshAnnualRite,
+    refreshQuarters,
+    refreshQuarterRite,
+    refreshQuarterIntensifications,
+    refreshCourseDetail,
+  };
+}

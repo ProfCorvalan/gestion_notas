@@ -13,6 +13,20 @@ export const createStudent = async (req, res) => {
   });
 };
 
+export const createStudentInCourse = async (req, res) => {
+  const student = await studentService.createStudentInCourse(
+    req.user.id,
+    req.validated.params.courseId,
+    req.validated.body,
+  );
+
+  res.status(201).json({
+    status: "success",
+    message: "Alumno creado e inscripto correctamente",
+    data: student,
+  });
+};
+
 export const getStudents = async (req, res) => {
   const students = await studentService.getStudents(req.user.id);
 
@@ -54,5 +68,17 @@ export const deleteStudent = async (req, res) => {
   res.status(200).json({
     status: "success",
     message: "Alumno eliminado correctamente",
+  });
+};
+
+export const getStudentHistory = async (req, res) => {
+  const history = await studentService.getStudentHistory(
+    req.validated.params.id,
+    req.user.id,
+  );
+
+  res.status(200).json({
+    status: "success",
+    data: history,
   });
 };

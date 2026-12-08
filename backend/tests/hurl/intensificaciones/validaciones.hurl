@@ -1,4 +1,3 @@
-
 # ============================================================
 # INTENSIFICACIONES - VALIDACIONES Y AUTORIZACION
 # ============================================================
@@ -25,7 +24,7 @@ HTTP 200
 [Captures]
 token: jsonpath "$.data.accessToken"
 
-# 2. CREAR CURSO Y ALUMNO
+# 2. CREAR CURSO Y ALUMNO INSCRIPTO
 
 POST {{base_url}}/api/cursos
 Authorization: Bearer {{token}}
@@ -33,7 +32,7 @@ Content-Type: application/json
 
 {
   "escuela": "Escuela Validaciones",
-  "nombre_curso": "6to A",
+  "nombre_curso": "6to A {{run_id}}",
   "materia": "Matemática",
   "anio_lectivo": 2026
 }
@@ -41,7 +40,7 @@ HTTP 201
 [Captures]
 course: jsonpath "$.data.id"
 
-POST {{base_url}}/api/students
+POST {{base_url}}/api/students/courses/{{course}}
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
@@ -49,12 +48,6 @@ Content-Type: application/json
   "apellido": "Gómez",
   "nombre": "Lucía"
 }
-HTTP 201
-[Captures]
-student: jsonpath "$.data.id"
-
-POST {{base_url}}/api/students/{{student}}/courses/{{course}}
-Authorization: Bearer {{token}}
 HTTP 201
 
 GET {{base_url}}/api/cursos/{{course}}/students
@@ -212,3 +205,5 @@ HTTP 401
 DELETE {{base_url}}/api/cursos/{{course}}/cuatrimestres/1/inscripciones/{{enrollment}}/intensificacion
 Authorization: Bearer {{token}}
 HTTP 404
+
+

@@ -7,6 +7,7 @@ import {
   updateStudentSchema,
   getStudentSchema,
   deleteStudentSchema,
+  createStudentInCourseSchema,
 } from "../schemas/student.schema.js";
 
 import * as studentController from "../controllers/student.controller.js";
@@ -21,7 +22,19 @@ router.post(
   studentController.createStudent,
 );
 
+router.post(
+  "/courses/:courseId",
+  validate(createStudentInCourseSchema),
+  studentController.createStudentInCourse,
+);
+
 router.get("/", studentController.getStudents);
+
+router.get(
+  "/:id/history",
+  validate(getStudentSchema),
+  studentController.getStudentHistory,
+);
 
 router.get(
   "/:id",

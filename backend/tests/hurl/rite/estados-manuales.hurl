@@ -14,7 +14,7 @@ Content-Type: application/json
 }
 HTTP 201
 [Captures]
-email_a: jsonpath "$.data.email"
+email_a: jsonpath "$.data.user.email"
 
 POST {{base_url}}/api/auth/login
 Content-Type: application/json
@@ -36,7 +36,7 @@ Content-Type: application/json
 }
 HTTP 201
 [Captures]
-email_b: jsonpath "$.data.email"
+email_b: jsonpath "$.data.user.email"
 
 POST {{base_url}}/api/auth/login
 Content-Type: application/json
@@ -85,7 +85,7 @@ course_b: jsonpath "$.data.id"
 # 3. CREAR ALUMNO E INSCRIPCION
 # ============================================================
 
-POST {{base_url}}/api/students
+POST {{base_url}}/api/students/courses/{{course_a}}
 Authorization: Bearer {{token_a}}
 Content-Type: application/json
 
@@ -97,10 +97,6 @@ HTTP 201
 [Captures]
 student_a: jsonpath "$.data.id"
 
-POST {{base_url}}/api/students/{{student_a}}/courses/{{course_a}}
-Authorization: Bearer {{token_a}}
-HTTP 201
-
 GET {{base_url}}/api/cursos/{{course_a}}/students
 Authorization: Bearer {{token_a}}
 HTTP 200
@@ -108,7 +104,7 @@ HTTP 200
 enrollment_a: jsonpath "$.data[0].inscripcion_id"
 
 # ============================================================
-# 4. CREAR EVALUACION Y GENERAR RITE AUTOMATICO
+# 4. CREAR EVALUACION
 # ============================================================
 
 POST {{base_url}}/api/cursos/{{course_a}}/evaluaciones
@@ -125,7 +121,7 @@ HTTP 201
 [Captures]
 evaluation_a: jsonpath "$.data.id"
 
-# Guardar nota 8: debe generar TEA automático.
+# Guardar nota 8. El RITE automático se calcula al cerrar el cuatrimestre.
 PUT {{base_url}}/api/cursos/{{course_a}}/evaluaciones/{{evaluation_a}}/inscripciones/{{enrollment_a}}/nota
 Authorization: Bearer {{token_a}}
 Content-Type: application/json
@@ -136,14 +132,6 @@ Content-Type: application/json
 }
 HTTP 200
 
-# Consultar RITE automático.
-GET {{base_url}}/api/cursos/{{course_a}}/cuatrimestres/1/rite
-Authorization: Bearer {{token_a}}
-HTTP 200
-[Asserts]
-jsonpath "$.data[0].rite" == "TEA"
-jsonpath "$.data[0].origen" == "automatico"
-jsonpath "$.data[0].promedio" == 8
 
 # ============================================================
 # 5. ESTABLECER RITE MANUAL

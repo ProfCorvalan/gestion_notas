@@ -17,6 +17,14 @@ const quarterStatusParamsSchema = z
   })
   .strict();
 
+const quarterModalityBodySchema = z
+  .object({
+    modalidad_cuatrimestral: z
+      .enum(["nota_adicional", "ponderacion_50"])
+      .nullable(),
+  })
+  .strict();
+
 export const getQuartersSchema = z.object({
   body: emptyObjectSchema,
   params: quarterParamsSchema,
@@ -30,15 +38,13 @@ export const closeQuarterSchema = z.object({
 });
 
 export const reopenQuarterSchema = z.object({
-  body: z
-    .object({
-      motivo: z
-        .string()
-        .trim()
-        .min(5, "El motivo debe tener al menos 5 caracteres")
-        .max(500, "El motivo no puede superar los 500 caracteres"),
-    })
-    .strict(),
+  body: emptyObjectSchema,
+  params: quarterStatusParamsSchema,
+  query: emptyObjectSchema,
+});
+
+export const updateQuarterModalitySchema = z.object({
+  body: quarterModalityBodySchema,
   params: quarterStatusParamsSchema,
   query: emptyObjectSchema,
 });

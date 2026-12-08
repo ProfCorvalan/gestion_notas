@@ -1,11 +1,13 @@
-
 import { useState } from "react";
 import "./Dashboard.css";
 import { useCourses } from "./useCourses.js";
 import CourseForm from "./CourseForm.jsx";
 import DeleteCourseModal from "./DeleteCourseModal.jsx";
+import { useNavigate } from "react-router-dom";
 
 function Dashboard() {
+
+  const navigate = useNavigate();
   const {
     courses,
     loading,
@@ -42,20 +44,20 @@ function Dashboard() {
   };
 
   const handleConfirmDelete = async () => {
-    if (!deletingCourse || deleting) return;
+  if (!deletingCourse || deleting) return;
 
-    setDeleting(true);
-    setDeleteError("");
+  setDeleting(true);
+  setDeleteError("");
 
-    try {
-      await deleteCourse(deletingCourse.id);
-      setDeletingCourse(null);
-    } catch (err) {
-      setDeleteError(err.message);
-    } finally {
-      setDeleting(false);
-    }
-  };
+  try {
+    await deleteCourse(deletingCourse.id);
+    setDeletingCourse(null);
+  } catch (err) {
+    setDeleteError(err?.message || "No se pudo eliminar el curso.");
+  } finally {
+    setDeleting(false);
+  }
+};
 
   const handleCancel = () => {
     setShowForm(false);
@@ -63,6 +65,7 @@ function Dashboard() {
   };
 
   const handleCancelDelete = () => {
+    if (deleting) return;
     setDeletingCourse(null);
     setDeleteError("");
   };
@@ -70,10 +73,17 @@ function Dashboard() {
   return (
     <div className="dashboard-page">
       <div className="dashboard-header">
-        <h1>Mis cursos</h1>
+        <div>
+          <h1>Mis cursos</h1>
+          <p>
+            Seleccioná un curso para gestionar evaluaciones, notas, RITE e
+            intensificaciones.
+          </p>
+        </div>
 
         <button
           type="button"
+          className="btn-primary"
           onClick={() => {
             setEditingCourse(null);
             setShowForm((previous) => !previous);
@@ -99,40 +109,65 @@ function Dashboard() {
         />
       )}
 
-      {loading && <p>Cargando cursos...</p>}
-      {error && <p role="alert">{error}</p>}
+      {loading && <p className="dashboard-status">Cargando cursos...</p>}
+      {error && (
+        <p className="dashboard-alert" role="alert">
+          {error}
+        </p>
+      )}
 
       {!loading && !error && courses.length === 0 && (
-        <p>Todavía no tenés cursos registrados.</p>
+        <p className="dashboard-status">Todavía no tenés cursos registrados.</p>
       )}
 
       {!loading && !error && courses.length > 0 && (
-        <section className="course-list">
-          {courses.map((course) => (
-            <article className="course-card" key={course.id}>
-              <h2>{course.nombre_curso}</h2>
-              <p>{course.materia}</p>
-              <p>{course.escuela}</p>
-              <span>Año lectivo: {course.anio_lectivo}</span>
-
-              <div className="course-card-actions">
-                <button type="button" onClick={() => handleEdit(course)}>
-                  Editar
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleDelete(course)}
-                >
-                  Eliminar
-                </button>
-              </div>
-            </article>
-          ))}
-        </section>
+        <div className="course-table-wrap">
+          <table className="course-table">
+            <thead>
+              <tr>
+                <th>Curso</th>
+                <th>Materia</th>
+                <th>Escuela</th>
+                <th>Ciclo</th>
+                <th aria-label="Acciones"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {courses.map((course) => (
+                <tr key={course.id}>
+                  <td className="course-name">{course.nombre_curso}</td>
+                  <td>{course.materia}</td>
+                  <td>{course.escuela}</td>
+                  <td className="course-year">{course.anio_lectivo}</td>
+                  <td className="course-actions-cell">
+                    <div className="course-row-actions">
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/cursos/${course.id}`)}
+                      >
+                            Abrir
+                      </button>
+                      <button type="button" onClick={() => handleEdit(course)}>
+                        Editar
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-danger"
+                        onClick={() => handleDelete(course)}
+                      >
+                        Eliminar
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
 
       <DeleteCourseModal
+        key={deletingCourse ? deletingCourse.id : "closed"}
         course={deletingCourse}
         loading={deleting}
         error={deleteError}

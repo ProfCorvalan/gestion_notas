@@ -1,0 +1,142 @@
+.student-history-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.student-history-back {
+  width: fit-content;
+  color: var(--color-muted);
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+
+.student-history-back:hover {
+  color: var(--color-text);
+}
+
+.student-history-header h1 {
+  margin: 0;
+}
+
+.student-history-header p {
+  margin-top: 0.35rem;
+  color: var(--color-muted);
+}
+
+.student-history-course {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 1.25rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.student-history-course-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.student-history-course-header h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.student-history-course-header p {
+  margin-top: 0.4rem;
+  color: var(--color-muted);
+  font-size: 0.9rem;
+}
+
+.student-history-course-header a {
+  color: var(--color-primary);
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+
+.student-history-course-header a:hover {
+  color: var(--color-primary-hover);
+}
+
+.student-history-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.student-history-section h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.student-history-table-wrap {
+  overflow-x: auto;
+}
+
+.student-history-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.student-history-table th,
+.student-history-table td {
+  padding: 0.8rem;
+  border-bottom: 1px solid var(--color-border);
+  white-space: nowrap;
+}
+
+.student-history-table th {
+  color: var(--color-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.student-history-quarters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.student-history-quarter,
+.student-history-annual {
+  padding: 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.student-history-quarter h4 {
+  margin: 0 0 0.85rem;
+}
+
+.student-history-quarter p,
+.student-history-annual p {
+  margin-top: 0.55rem;
+  font-size: 0.9rem;
+}
+
+.student-history-status {
+  color: var(--color-muted);
+}
+
+.student-history-alert {
+  color: var(--color-danger);
+}
+
+@media (max-width: 600px) {
+  .student-history-course {
+    padding: 1rem;
+  }
+
+  .student-history-course-header {
+    flex-direction: column;
+  }
+
+  .student-history-quarters {
+    grid-template-columns: 1fr;
+  }
+}

@@ -8,7 +8,7 @@ Content-Type: application/json
 }
 HTTP 201
 [Captures]
-token_a_email: jsonpath "$.data.email"
+token_a_email: jsonpath "$.data.user.email"
 
 POST {{base_url}}/api/auth/login
 Content-Type: application/json
@@ -30,7 +30,7 @@ Content-Type: application/json
 }
 HTTP 201
 [Captures]
-token_b_email: jsonpath "$.data.email"
+token_b_email: jsonpath "$.data.user.email"
 
 POST {{base_url}}/api/auth/login
 Content-Type: application/json

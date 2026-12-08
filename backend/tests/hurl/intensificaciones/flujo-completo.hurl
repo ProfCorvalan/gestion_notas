@@ -47,7 +47,7 @@ course: jsonpath "$.data.id"
 # 3. CREAR ALUMNO AUTOMATICO
 # ============================================================
 
-POST {{base_url}}/api/students
+POST {{base_url}}/api/students/courses/{{course}}
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
@@ -55,12 +55,6 @@ Content-Type: application/json
   "apellido": "García",
   "nombre": "Ana"
 }
-HTTP 201
-[Captures]
-student_auto: jsonpath "$.data.id"
-
-POST {{base_url}}/api/students/{{student_auto}}/courses/{{course}}
-Authorization: Bearer {{token}}
 HTTP 201
 
 GET {{base_url}}/api/cursos/{{course}}/students
@@ -73,7 +67,7 @@ enrollment_auto: jsonpath "$.data[0].inscripcion_id"
 # 4. CREAR ALUMNO CON RITE MANUAL
 # ============================================================
 
-POST {{base_url}}/api/students
+POST {{base_url}}/api/students/courses/{{course}}
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
@@ -81,12 +75,6 @@ Content-Type: application/json
   "apellido": "López",
   "nombre": "Bruno"
 }
-HTTP 201
-[Captures]
-student_manual: jsonpath "$.data.id"
-
-POST {{base_url}}/api/students/{{student_manual}}/courses/{{course}}
-Authorization: Bearer {{token}}
 HTTP 201
 
 GET {{base_url}}/api/cursos/{{course}}/students
@@ -99,7 +87,7 @@ enrollment_manual: jsonpath "$.data[1].inscripcion_id"
 # 5. CREAR ALUMNO CON TEA
 # ============================================================
 
-POST {{base_url}}/api/students
+POST {{base_url}}/api/students/courses/{{course}}
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
@@ -107,12 +95,6 @@ Content-Type: application/json
   "apellido": "Pérez",
   "nombre": "Carla"
 }
-HTTP 201
-[Captures]
-student_tea: jsonpath "$.data.id"
-
-POST {{base_url}}/api/students/{{student_tea}}/courses/{{course}}
-Authorization: Bearer {{token}}
 HTTP 201
 
 GET {{base_url}}/api/cursos/{{course}}/students

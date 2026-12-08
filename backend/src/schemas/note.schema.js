@@ -61,3 +61,13 @@ export const upsertNoteSchema = z.object({
   params: noteParamsSchema,
   query: emptyObjectSchema,
 });
+
+export const getNotesByCourseSchema = z.object({
+  body: emptyObjectSchema,
+  params: z
+    .object({
+      courseId: idSchema,
+    })
+    .strict(),
+  query: emptyObjectSchema,
+});

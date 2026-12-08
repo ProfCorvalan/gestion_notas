@@ -1,5 +1,4 @@
 import { pool } from "../config/database.js";
-import { updateAutomaticRite } from "./rite.repository.js";
 
 export const findNotesByEvaluation = async (courseId, evaluationId) => {
   const [rows] = await pool.execute(
@@ -28,6 +27,44 @@ export const findNotesByEvaluation = async (courseId, evaluationId) => {
     ...row,
     inscripcion_id: row.inscripcion_id.toString(),
     alumno_id: row.alumno_id.toString(),
+    nota_id: row.nota_id?.toString() ?? null,
+  }));
+};
+
+export const findNotesByCourse = async (courseId) => {
+  const [rows] = await pool.execute(
+    `SELECT
+       i.id AS inscripcion_id,
+       a.id AS alumno_id,
+       e.id AS evaluacion_id,
+       COALESCE(n.estado, 'sin_nota') AS estado,
+       n.valor,
+       n.id AS nota_id
+     FROM inscripcion i
+     INNER JOIN alumno a
+       ON a.id = i.alumno_id
+      AND a.usuario_id = i.usuario_id
+     INNER JOIN evaluacion e
+       ON e.curso_id = i.curso_id
+     LEFT JOIN nota n
+       ON n.inscripcion_id = i.id
+      AND n.evaluacion_id = e.id
+      AND n.curso_id = i.curso_id
+     WHERE i.curso_id = ?
+     ORDER BY
+       i.id ASC,
+       e.cuatrimestre ASC,
+       e.fecha ASC,
+       e.orden ASC,
+       e.id ASC`,
+    [courseId],
+  );
+
+  return rows.map((row) => ({
+    ...row,
+    inscripcion_id: String(row.inscripcion_id),
+    alumno_id: String(row.alumno_id),
+    evaluacion_id: String(row.evaluacion_id),
     nota_id: row.nota_id?.toString() ?? null,
   }));
 };
@@ -136,10 +173,7 @@ export const upsertNote = async (
       ],
     );
 
-    // 6. Recalcular el RITE automático.
-    await updateAutomaticRite(connection, courseId, cuatrimestre, enrollmentId);
-
-    // 7. Confirmar ambas operaciones.
+    // 6. Confirmar la operación.
     await connection.commit();
 
     return {

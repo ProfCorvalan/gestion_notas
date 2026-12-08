@@ -43,7 +43,15 @@ export const getEmailTransporter = async () => {
     return transporter;
   }
 
-  if (process.env.NODE_ENV === "production") {
+  const smtpConfigured = [
+    "SMTP_HOST",
+    "SMTP_PORT",
+    "SMTP_USER",
+    "SMTP_PASSWORD",
+    "SMTP_FROM",
+  ].some((variable) => process.env[variable]);
+
+  if (process.env.NODE_ENV === "production" || smtpConfigured) {
     transporter = createProductionTransporter();
     return transporter;
   }

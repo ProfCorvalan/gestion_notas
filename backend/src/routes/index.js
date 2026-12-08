@@ -2,7 +2,6 @@ import { Router } from "express";
 import authRoutes from "./auth.routes.js";
 import courseRoutes from "./course.routes.js";
 import studentRoutes from "./student.routes.js";
-import enrollmentRoutes from "./enrollment.routes.js";
 
 const router = Router();
 
@@ -22,8 +21,5 @@ router.use("/cursos", courseRoutes);
 
 // Alumnos
 router.use("/students", studentRoutes);
-
-// Inscripciones
-router.use("/students", enrollmentRoutes);
 
 export default router;

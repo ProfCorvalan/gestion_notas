@@ -8,14 +8,42 @@ import {
   resetPassword as resetUserPassword,
 } from "../services/password-reset.service.js";
 import { JWT_EXPIRES_IN } from "../config/jwt.js";
+import {
+  SESSION_COOKIE_NAME,
+  SESSION_COOKIE_OPTIONS,
+  SESSION_DURATION_DAYS,
+  CSRF_COOKIE_NAME,
+  CSRF_COOKIE_OPTIONS,
+} from "../config/session.js";
+import {
+  refreshUserSession,
+  logoutUserSession,
+} from "../services/session.service.js";
 
 export const register = async (req, res) => {
-  const user = await registerUser(req.validated.body);
+  const result = await registerUser(req.validated.body);
 
-  res.status(201).json({
+  const maxAge = SESSION_DURATION_DAYS * 24 * 60 * 60 * 1000;
+
+  res.cookie(SESSION_COOKIE_NAME, result.refreshToken, {
+    ...SESSION_COOKIE_OPTIONS,
+    maxAge,
+  });
+
+  res.cookie(CSRF_COOKIE_NAME, result.csrfToken, {
+    ...CSRF_COOKIE_OPTIONS,
+    maxAge,
+  });
+
+  return res.status(201).json({
     status: "success",
     message: "Usuario registrado correctamente",
-    data: user,
+    data: {
+      user: result.user,
+      accessToken: result.accessToken,
+      tokenType: "Bearer",
+      expiresIn: JWT_EXPIRES_IN,
+    },
   });
 };
 
@@ -29,9 +57,59 @@ export const login = async (req, res) => {
     });
   }
 
+  res.cookie(SESSION_COOKIE_NAME, result.refreshToken, {
+    ...SESSION_COOKIE_OPTIONS,
+    maxAge: SESSION_DURATION_DAYS * 24 * 60 * 60 * 1000,
+  });
+
+  res.cookie(CSRF_COOKIE_NAME, result.csrfToken, {
+    ...CSRF_COOKIE_OPTIONS,
+    maxAge: SESSION_DURATION_DAYS * 24 * 60 * 60 * 1000,
+  });
+
   res.status(200).json({
     status: "success",
     message: "Inicio de sesión correcto",
+    data: {
+      user: result.user,
+      accessToken: result.accessToken,
+      tokenType: "Bearer",
+      expiresIn: JWT_EXPIRES_IN,
+    },
+  });
+};
+
+export const refreshSession = async (req, res) => {
+  const result = await refreshUserSession({
+    refreshToken: req.cookies?.[SESSION_COOKIE_NAME],
+    csrfCookie: req.cookies?.[CSRF_COOKIE_NAME],
+    csrfHeader: req.get("X-CSRF-Token"),
+  });
+
+  if (!result) {
+    res.clearCookie(SESSION_COOKIE_NAME, SESSION_COOKIE_OPTIONS);
+    res.clearCookie(CSRF_COOKIE_NAME, CSRF_COOKIE_OPTIONS);
+
+    return res.status(401).json({
+      status: "error",
+      message: "La sesión expiró o no es válida",
+    });
+  }
+
+  const maxAge = SESSION_DURATION_DAYS * 24 * 60 * 60 * 1000;
+
+  res.cookie(SESSION_COOKIE_NAME, result.refreshToken, {
+    ...SESSION_COOKIE_OPTIONS,
+    maxAge,
+  });
+
+  res.cookie(CSRF_COOKIE_NAME, result.csrfToken, {
+    ...CSRF_COOKIE_OPTIONS,
+    maxAge,
+  });
+
+  return res.status(200).json({
+    status: "success",
     data: {
       user: result.user,
       accessToken: result.accessToken,
@@ -79,4 +157,17 @@ export const resetPassword = async (req, res) => {
     status: "success",
     message: "La contraseña fue restablecida correctamente",
   });
+};
+
+export const logout = async (req, res) => {
+  await logoutUserSession({
+    refreshToken: req.cookies?.[SESSION_COOKIE_NAME],
+    csrfCookie: req.cookies?.[CSRF_COOKIE_NAME],
+    csrfHeader: req.get("X-CSRF-Token"),
+  });
+
+  res.clearCookie(SESSION_COOKIE_NAME, SESSION_COOKIE_OPTIONS);
+  res.clearCookie(CSRF_COOKIE_NAME, CSRF_COOKIE_OPTIONS);
+
+  return res.status(204).end();
 };

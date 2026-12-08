@@ -1,16 +1,17 @@
-
-import { useNavigate } from "react-router-dom";
+import { Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../features/auth/useAuth.js";
-import { Outlet } from "react-router-dom";
 import "./MainLayout.css";
 
 function MainLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
-  const handleLogout = () => {
-    logout();
-    navigate("/login", { replace: true });
+  const handleLogout = async () => {
+    try {
+      await logout();
+    } finally {
+      navigate("/login", { replace: true });
+    }
   };
 
   return (
@@ -19,7 +20,7 @@ function MainLayout() {
         <h1>Gestión de Notas</h1>
 
         <div className="main-header-actions">
-          <span>{user.email}</span>
+          {user?.email && <span>{user.email}</span>}
           <button type="button" onClick={handleLogout}>
             Cerrar sesión
           </button>
@@ -27,12 +28,6 @@ function MainLayout() {
       </header>
 
       <div className="main-content">
-        <aside className="main-sidebar">
-          <nav aria-label="Navegación principal">
-            <span>Panel principal</span>
-          </nav>
-        </aside>
-
         <main className="main-outlet">
           <Outlet />
         </main>

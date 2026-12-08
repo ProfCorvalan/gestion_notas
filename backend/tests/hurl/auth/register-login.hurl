@@ -12,11 +12,11 @@ Content-Type: application/json
 }
 HTTP 201
 [Captures]
-test_email: jsonpath "$.data.email"
+test_email: jsonpath "$.data.user.email"
 [Asserts]
 jsonpath "$.status" == "success"
-jsonpath "$.data.id" exists
-jsonpath "$.data.email" == "{{test_email}}"
+jsonpath "$.data.user.id" exists
+jsonpath "$.data.user.email" == "{{test_email}}"
 
 # 3. Intentar registrar el mismo email
 POST {{base_url}}/api/auth/register

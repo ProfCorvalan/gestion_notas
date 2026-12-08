@@ -1,4 +1,3 @@
-
 # =========================================================
 # 1. CREAR DOS DOCENTES
 # =========================================================
@@ -12,7 +11,7 @@ Content-Type: application/json
 }
 HTTP 201
 [Captures]
-email_a: jsonpath "$.data.email"
+email_a: jsonpath "$.data.user.email"
 
 POST {{base_url}}/api/auth/login
 Content-Type: application/json
@@ -34,7 +33,7 @@ Content-Type: application/json
 }
 HTTP 201
 [Captures]
-email_b: jsonpath "$.data.email"
+email_b: jsonpath "$.data.user.email"
 
 POST {{base_url}}/api/auth/login
 Content-Type: application/json
@@ -80,10 +79,10 @@ HTTP 201
 course_b: jsonpath "$.data.id"
 
 # =========================================================
-# 3. CREAR ALUMNOS
+# 3. CREAR ALUMNOS E INSCRIBIRLOS AUTOMÁTICAMENTE
 # =========================================================
 
-POST {{base_url}}/api/students
+POST {{base_url}}/api/students/courses/{{course_a}}
 Authorization: Bearer {{token_a}}
 Content-Type: application/json
 
@@ -95,7 +94,7 @@ HTTP 201
 [Captures]
 student_a: jsonpath "$.data.id"
 
-POST {{base_url}}/api/students
+POST {{base_url}}/api/students/courses/{{course_b}}
 Authorization: Bearer {{token_b}}
 Content-Type: application/json
 
@@ -108,69 +107,37 @@ HTTP 201
 student_b: jsonpath "$.data.id"
 
 # =========================================================
-# 4. INSCRIPCIÓN
+# 4. CONSULTAR ALUMNOS POR CURSO
 # =========================================================
-
-POST {{base_url}}/api/students/{{student_a}}/courses/{{course_a}}
-Authorization: Bearer {{token_a}}
-HTTP 201
-
-# Inscripción duplicada
-POST {{base_url}}/api/students/{{student_a}}/courses/{{course_a}}
-Authorization: Bearer {{token_a}}
-HTTP 409
-
-# =========================================================
-# 5. CONSULTAS
-# =========================================================
-
-GET {{base_url}}/api/students/{{student_a}}/courses
-Authorization: Bearer {{token_a}}
-HTTP 200
 
 GET {{base_url}}/api/cursos/{{course_a}}/students
 Authorization: Bearer {{token_a}}
 HTTP 200
 
-# =========================================================
-# 6. AISLAMIENTO ENTRE DOCENTES
-# =========================================================
-
-# Alumno A en curso B
-POST {{base_url}}/api/students/{{student_a}}/courses/{{course_b}}
-Authorization: Bearer {{token_a}}
-HTTP 404
-
-# Alumno B en curso A
-POST {{base_url}}/api/students/{{student_b}}/courses/{{course_a}}
+GET {{base_url}}/api/cursos/{{course_b}}/students
 Authorization: Bearer {{token_b}}
-HTTP 404
+HTTP 200
 
-# Consultar cursos del alumno A como docente B
-GET {{base_url}}/api/students/{{student_a}}/courses
-Authorization: Bearer {{token_b}}
-HTTP 404
+# =========================================================
+# 5. AISLAMIENTO ENTRE DOCENTES
+# =========================================================
 
-# Consultar alumnos del curso A como docente B
 GET {{base_url}}/api/cursos/{{course_a}}/students
 Authorization: Bearer {{token_b}}
 HTTP 404
 
+GET {{base_url}}/api/cursos/{{course_b}}/students
+Authorization: Bearer {{token_a}}
+HTTP 404
+
 # =========================================================
-# 7. INTEGRIDAD REFERENCIAL
+# 6. INTEGRIDAD REFERENCIAL
 # =========================================================
 
-# No se puede eliminar un alumno inscripto
 DELETE {{base_url}}/api/students/{{student_a}}
 Authorization: Bearer {{token_a}}
 HTTP 409
 
-# Eliminar inscripción
-DELETE {{base_url}}/api/students/{{student_a}}/courses/{{course_a}}
-Authorization: Bearer {{token_a}}
-HTTP 200
-
-# Ahora sí se puede eliminar el alumno
-DELETE {{base_url}}/api/students/{{student_a}}
-Authorization: Bearer {{token_a}}
-HTTP 200
+DELETE {{base_url}}/api/students/{{student_b}}
+Authorization: Bearer {{token_b}}
+HTTP 409

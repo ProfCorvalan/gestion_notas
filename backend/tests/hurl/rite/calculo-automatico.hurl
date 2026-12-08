@@ -43,7 +43,7 @@ HTTP 201
 [Captures]
 course: jsonpath "$.data.id"
 
-POST {{base_url}}/api/students
+POST {{base_url}}/api/students/courses/{{course}}
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
@@ -51,12 +51,6 @@ Content-Type: application/json
   "apellido": "García",
   "nombre": "Pedro"
 }
-HTTP 201
-[Captures]
-student: jsonpath "$.data.id"
-
-POST {{base_url}}/api/students/{{student}}/courses/{{course}}
-Authorization: Bearer {{token}}
 HTTP 201
 
 GET {{base_url}}/api/cursos/{{course}}/students
@@ -66,7 +60,7 @@ HTTP 200
 enrollment: jsonpath "$.data[0].inscripcion_id"
 
 # ============================================================
-# 3. CREAR EVALUACION ORIGINAL
+# 3. CREAR EVALUACION ORIGINAL Y RECUPERATORIO AUTOMATICO
 # ============================================================
 
 POST {{base_url}}/api/cursos/{{course}}/evaluaciones
@@ -83,8 +77,14 @@ HTTP 201
 [Captures]
 original: jsonpath "$.data.id"
 
+GET {{base_url}}/api/cursos/{{course}}/evaluaciones
+Authorization: Bearer {{token}}
+HTTP 200
+[Captures]
+recovery: jsonpath "$.data[1].id"
+
 # ============================================================
-# 4. TEA: PROMEDIO MAYOR A 6.5
+# 4. PROMEDIO 8: TEA AL CERRAR
 # ============================================================
 
 PUT {{base_url}}/api/cursos/{{course}}/evaluaciones/{{original}}/inscripciones/{{enrollment}}/nota
@@ -97,6 +97,20 @@ Content-Type: application/json
 }
 HTTP 200
 
+# El promedio se calcula aunque el cuatrimestre esté abierto.
+GET {{base_url}}/api/cursos/{{course}}/cuatrimestres/1/rite
+Authorization: Bearer {{token}}
+HTTP 200
+[Asserts]
+jsonpath "$.data[0].promedio" == 8
+jsonpath "$.data[0].rite" == null
+jsonpath "$.data[0].origen" == null
+
+# El RITE automático aparece al cerrar.
+PATCH {{base_url}}/api/cursos/{{course}}/cuatrimestres/1/cerrar
+Authorization: Bearer {{token}}
+HTTP 200
+
 GET {{base_url}}/api/cursos/{{course}}/cuatrimestres/1/rite
 Authorization: Bearer {{token}}
 HTTP 200
@@ -105,8 +119,12 @@ jsonpath "$.data[0].promedio" == 8
 jsonpath "$.data[0].rite" == "TEA"
 jsonpath "$.data[0].origen" == "automatico"
 
+PATCH {{base_url}}/api/cursos/{{course}}/cuatrimestres/1/reabrir
+Authorization: Bearer {{token}}
+HTTP 200
+
 # ============================================================
-# 5. TEP: PROMEDIO IGUAL A 6.5
+# 5. PROMEDIO 6.5: TEP AL CERRAR
 # ============================================================
 
 PUT {{base_url}}/api/cursos/{{course}}/evaluaciones/{{original}}/inscripciones/{{enrollment}}/nota
@@ -124,11 +142,27 @@ Authorization: Bearer {{token}}
 HTTP 200
 [Asserts]
 jsonpath "$.data[0].promedio" == 6.5
+# La reapertura no recalcula el RITE.
+jsonpath "$.data[0].rite" == "TEA"
+
+PATCH {{base_url}}/api/cursos/{{course}}/cuatrimestres/1/cerrar
+Authorization: Bearer {{token}}
+HTTP 200
+
+GET {{base_url}}/api/cursos/{{course}}/cuatrimestres/1/rite
+Authorization: Bearer {{token}}
+HTTP 200
+[Asserts]
+jsonpath "$.data[0].promedio" == 6.5
 jsonpath "$.data[0].rite" == "TEP"
 jsonpath "$.data[0].origen" == "automatico"
 
+PATCH {{base_url}}/api/cursos/{{course}}/cuatrimestres/1/reabrir
+Authorization: Bearer {{token}}
+HTTP 200
+
 # ============================================================
-# 6. TEP: PROMEDIO MENOR A 6.5
+# 6. PROMEDIO 5: TEP AL CERRAR
 # ============================================================
 
 PUT {{base_url}}/api/cursos/{{course}}/evaluaciones/{{original}}/inscripciones/{{enrollment}}/nota
@@ -148,28 +182,24 @@ HTTP 200
 jsonpath "$.data[0].promedio" == 5
 jsonpath "$.data[0].rite" == "TEP"
 
-# ============================================================
-# 7. CREAR RECUPERATORIO
-# ============================================================
-
-POST {{base_url}}/api/cursos/{{course}}/evaluaciones
+PATCH {{base_url}}/api/cursos/{{course}}/cuatrimestres/1/cerrar
 Authorization: Bearer {{token}}
-Content-Type: application/json
+HTTP 200
 
-{
-  "cuatrimestre": 1,
-  "titulo": "Recuperatorio",
-  "fecha": "2026-04-15",
-  "orden": 2,
-  "tipo": "recuperatorio",
-  "evaluacion_base_id": "{{original}}"
-}
-HTTP 201
-[Captures]
-recovery: jsonpath "$.data.id"
+GET {{base_url}}/api/cursos/{{course}}/cuatrimestres/1/rite
+Authorization: Bearer {{token}}
+HTTP 200
+[Asserts]
+jsonpath "$.data[0].promedio" == 5
+jsonpath "$.data[0].rite" == "TEP"
+jsonpath "$.data[0].origen" == "automatico"
+
+PATCH {{base_url}}/api/cursos/{{course}}/cuatrimestres/1/reabrir
+Authorization: Bearer {{token}}
+HTTP 200
 
 # ============================================================
-# 8. RECUPERATORIO MAYOR: REEMPLAZA LA ORIGINAL
+# 7. RECUPERATORIO 9: REEMPLAZA LA ORIGINAL
 # ============================================================
 
 PUT {{base_url}}/api/cursos/{{course}}/evaluaciones/{{recovery}}/inscripciones/{{enrollment}}/nota
@@ -187,11 +217,26 @@ Authorization: Bearer {{token}}
 HTTP 200
 [Asserts]
 jsonpath "$.data[0].promedio" == 9
+jsonpath "$.data[0].rite" == "TEP"
+
+PATCH {{base_url}}/api/cursos/{{course}}/cuatrimestres/1/cerrar
+Authorization: Bearer {{token}}
+HTTP 200
+
+GET {{base_url}}/api/cursos/{{course}}/cuatrimestres/1/rite
+Authorization: Bearer {{token}}
+HTTP 200
+[Asserts]
+jsonpath "$.data[0].promedio" == 9
 jsonpath "$.data[0].rite" == "TEA"
 jsonpath "$.data[0].origen" == "automatico"
 
+PATCH {{base_url}}/api/cursos/{{course}}/cuatrimestres/1/reabrir
+Authorization: Bearer {{token}}
+HTTP 200
+
 # ============================================================
-# 9. RECUPERATORIO MENOR: TAMBIEN REEMPLAZA LA ORIGINAL
+# 8. RECUPERATORIO 4: TAMBIEN REEMPLAZA LA ORIGINAL
 # ============================================================
 
 PUT {{base_url}}/api/cursos/{{course}}/evaluaciones/{{recovery}}/inscripciones/{{enrollment}}/nota
@@ -209,10 +254,26 @@ Authorization: Bearer {{token}}
 HTTP 200
 [Asserts]
 jsonpath "$.data[0].promedio" == 4
+jsonpath "$.data[0].rite" == "TEA"
+
+PATCH {{base_url}}/api/cursos/{{course}}/cuatrimestres/1/cerrar
+Authorization: Bearer {{token}}
+HTTP 200
+
+GET {{base_url}}/api/cursos/{{course}}/cuatrimestres/1/rite
+Authorization: Bearer {{token}}
+HTTP 200
+[Asserts]
+jsonpath "$.data[0].promedio" == 4
 jsonpath "$.data[0].rite" == "TEP"
+jsonpath "$.data[0].origen" == "automatico"
+
+PATCH {{base_url}}/api/cursos/{{course}}/cuatrimestres/1/reabrir
+Authorization: Bearer {{token}}
+HTTP 200
 
 # ============================================================
-# 9.1. MODIFICAR ORIGINAL CON RECUPERATORIO EXISTENTE
+# 9. MODIFICAR ORIGINAL CON RECUPERATORIO EXISTENTE
 # ============================================================
 
 PUT {{base_url}}/api/cursos/{{course}}/evaluaciones/{{original}}/inscripciones/{{enrollment}}/nota
@@ -229,6 +290,7 @@ GET {{base_url}}/api/cursos/{{course}}/cuatrimestres/1/rite
 Authorization: Bearer {{token}}
 HTTP 200
 [Asserts]
+# El recuperatorio sigue reemplazando a la original.
 jsonpath "$.data[0].promedio" == 4
 jsonpath "$.data[0].rite" == "TEP"
 
@@ -250,8 +312,24 @@ Authorization: Bearer {{token}}
 HTTP 200
 [Asserts]
 jsonpath "$.data[0].promedio" == null
+# El RITE anterior permanece hasta el próximo cierre.
+jsonpath "$.data[0].rite" == "TEP"
+
+PATCH {{base_url}}/api/cursos/{{course}}/cuatrimestres/1/cerrar
+Authorization: Bearer {{token}}
+HTTP 200
+
+GET {{base_url}}/api/cursos/{{course}}/cuatrimestres/1/rite
+Authorization: Bearer {{token}}
+HTTP 200
+[Asserts]
+jsonpath "$.data[0].promedio" == null
 jsonpath "$.data[0].rite" == null
 jsonpath "$.data[0].origen" == null
+
+PATCH {{base_url}}/api/cursos/{{course}}/cuatrimestres/1/reabrir
+Authorization: Bearer {{token}}
+HTTP 200
 
 # ============================================================
 # 11. RECUPERATORIO SIN NOTA: DESCARTA LA ORIGINAL
@@ -274,8 +352,24 @@ jsonpath "$.data[0].promedio" == null
 jsonpath "$.data[0].rite" == null
 jsonpath "$.data[0].origen" == null
 
+PATCH {{base_url}}/api/cursos/{{course}}/cuatrimestres/1/cerrar
+Authorization: Bearer {{token}}
+HTTP 200
+
+GET {{base_url}}/api/cursos/{{course}}/cuatrimestres/1/rite
+Authorization: Bearer {{token}}
+HTTP 200
+[Asserts]
+jsonpath "$.data[0].promedio" == null
+jsonpath "$.data[0].rite" == null
+jsonpath "$.data[0].origen" == null
+
+PATCH {{base_url}}/api/cursos/{{course}}/cuatrimestres/1/reabrir
+Authorization: Bearer {{token}}
+HTTP 200
+
 # ============================================================
-# 12. RECUPERATORIO CALIFICADO NUEVAMENTE
+# 12. RECUPERATORIO 7: TEA AL CERRAR
 # ============================================================
 
 PUT {{base_url}}/api/cursos/{{course}}/evaluaciones/{{recovery}}/inscripciones/{{enrollment}}/nota
@@ -293,8 +387,23 @@ Authorization: Bearer {{token}}
 HTTP 200
 [Asserts]
 jsonpath "$.data[0].promedio" == 7
+jsonpath "$.data[0].rite" == null
+
+PATCH {{base_url}}/api/cursos/{{course}}/cuatrimestres/1/cerrar
+Authorization: Bearer {{token}}
+HTTP 200
+
+GET {{base_url}}/api/cursos/{{course}}/cuatrimestres/1/rite
+Authorization: Bearer {{token}}
+HTTP 200
+[Asserts]
+jsonpath "$.data[0].promedio" == 7
 jsonpath "$.data[0].rite" == "TEA"
 jsonpath "$.data[0].origen" == "automatico"
+
+PATCH {{base_url}}/api/cursos/{{course}}/cuatrimestres/1/reabrir
+Authorization: Bearer {{token}}
+HTTP 200
 
 # ============================================================
 # 13. SIN NOTAS CALIFICADAS: ELIMINAR RITE AUTOMATICO
@@ -307,6 +416,17 @@ Content-Type: application/json
 {
   "estado": "ausente"
 }
+HTTP 200
+
+GET {{base_url}}/api/cursos/{{course}}/cuatrimestres/1/rite
+Authorization: Bearer {{token}}
+HTTP 200
+[Asserts]
+jsonpath "$.data[0].promedio" == null
+jsonpath "$.data[0].rite" == "TEA"
+
+PATCH {{base_url}}/api/cursos/{{course}}/cuatrimestres/1/cerrar
+Authorization: Bearer {{token}}
 HTTP 200
 
 GET {{base_url}}/api/cursos/{{course}}/cuatrimestres/1/rite

@@ -47,3 +47,21 @@ export const reopenQuarter = async (req, res) => {
     data: quarter,
   });
 };
+
+export const updateQuarterModality = async (req, res) => {
+  const { courseId, cuatrimestre } = req.validated.params;
+  const { modalidad_cuatrimestral } = req.validated.body;
+
+  const quarter = await quarterService.updateQuarterModality(
+    courseId,
+    Number(cuatrimestre),
+    req.user.id,
+    modalidad_cuatrimestral,
+  );
+
+  res.status(200).json({
+    status: "success",
+    message: "Modalidad del cuatrimestre actualizada correctamente",
+    data: quarter,
+  });
+};

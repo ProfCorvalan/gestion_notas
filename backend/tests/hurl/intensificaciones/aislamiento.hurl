@@ -65,7 +65,7 @@ course_a: jsonpath "$.data.id"
 
 # 4. DOCENTE A CREA ALUMNO E INSCRIPCION
 
-POST {{base_url}}/api/students
+POST {{base_url}}/api/students/courses/{{course_a}}
 Authorization: Bearer {{token_a}}
 Content-Type: application/json
 
@@ -74,19 +74,12 @@ Content-Type: application/json
   "nombre": "Ana"
 }
 HTTP 201
-[Captures]
-student_a: jsonpath "$.data.id"
-
-POST {{base_url}}/api/students/{{student_a}}/courses/{{course_a}}
-Authorization: Bearer {{token_a}}
-HTTP 201
 
 GET {{base_url}}/api/cursos/{{course_a}}/students
 Authorization: Bearer {{token_a}}
 HTTP 200
 [Captures]
 enrollment_a: jsonpath "$.data[0].inscripcion_id"
-
 # 5. DOCENTE A CREA EVALUACION
 
 POST {{base_url}}/api/cursos/{{course_a}}/evaluaciones

@@ -29,7 +29,7 @@ const rollbackSafely = async (connection) => {
 
 const lockOpenQuarter = async (connection, courseId, quarter) => {
   const [states] = await connection.execute(
-    `SELECT estado
+    `SELECT estado, modalidad_cuatrimestral
      FROM cuatrimestre_estado
      WHERE curso_id = ? AND cuatrimestre = ?
      FOR UPDATE`,
@@ -45,11 +45,40 @@ const lockOpenQuarter = async (connection, courseId, quarter) => {
       "No se pueden modificar evaluaciones en un cuatrimestre cerrado",
     );
   }
+
+  return states[0];
+};
+
+const lockOriginalEvaluation = async (
+  connection,
+  evaluationId,
+  courseId,
+  quarter,
+) => {
+  const [evaluations] = await connection.execute(
+    `SELECT id, tipo
+     FROM evaluacion
+     WHERE id = ?
+       AND curso_id = ?
+       AND cuatrimestre = ?
+     FOR UPDATE`,
+    [evaluationId, courseId, quarter],
+  );
+
+  if (evaluations.length === 0) {
+    throwNotFound("Evaluación base no encontrada");
+  }
+
+  if (evaluations[0].tipo !== "original") {
+    throwConflict(
+      "Un recuperatorio solamente puede tener como base una evaluación original",
+    );
+  }
 };
 
 const findEvaluationForUpdate = async (connection, evaluationId, courseId) => {
   const [evaluations] = await connection.execute(
-    `SELECT id, cuatrimestre
+    `SELECT id, cuatrimestre, tipo
      FROM evaluacion
      WHERE id = ? AND curso_id = ?
      FOR UPDATE`,
@@ -85,7 +114,29 @@ export const createEvaluation = async (courseId, evaluationData) => {
   try {
     await connection.beginTransaction();
 
-    await lockOpenQuarter(connection, courseId, evaluationData.cuatrimestre);
+    const quarterState = await lockOpenQuarter(
+      connection,
+      courseId,
+      evaluationData.cuatrimestre,
+    );
+
+    if (
+      evaluationData.tipo === "integradora" &&
+      quarterState.modalidad_cuatrimestral === null
+    ) {
+      throwConflict(
+        "Configurá la modalidad de este cuatrimestre antes de crear una integradora",
+      );
+    }
+
+    if (evaluationData.tipo === "recuperatorio") {
+      await lockOriginalEvaluation(
+        connection,
+        evaluationData.evaluacion_base_id,
+        courseId,
+        evaluationData.cuatrimestre,
+      );
+    }
 
     const [result] = await connection.execute(
       `INSERT INTO evaluacion (
@@ -109,9 +160,34 @@ export const createEvaluation = async (courseId, evaluationData) => {
       ],
     );
 
+    const evaluationId = result.insertId.toString();
+
+    if (evaluationData.tipo === "original") {
+      await connection.execute(
+        `INSERT INTO evaluacion (
+           curso_id,
+           cuatrimestre,
+           titulo,
+           fecha,
+           orden,
+           tipo,
+           evaluacion_base_id
+         )
+         VALUES (?, ?, ?, ?, ?, 'recuperatorio', ?)`,
+        [
+          courseId,
+          evaluationData.cuatrimestre,
+          evaluationData.titulo,
+          evaluationData.fecha,
+          evaluationData.orden,
+          evaluationId,
+        ],
+      );
+    }
+
     await connection.commit();
 
-    return result.insertId.toString();
+    return evaluationId;
   } catch (error) {
     await rollbackSafely(connection);
     throw error;
@@ -174,17 +250,14 @@ export const updateEvaluation = async (
   try {
     await connection.beginTransaction();
 
-    // Lectura inicial sin bloqueo para conocer el cuatrimestre.
     const quarter = await findQuarterBeforeLock(
       connection,
       evaluationId,
       courseId,
     );
 
-    // Orden de bloqueo: cuatrimestre primero.
     await lockOpenQuarter(connection, courseId, quarter);
 
-    // Después se bloquea la evaluación.
     const evaluation = await findEvaluationForUpdate(
       connection,
       evaluationId,
@@ -251,17 +324,14 @@ export const deleteEvaluation = async (evaluationId, courseId) => {
   try {
     await connection.beginTransaction();
 
-    // Lectura inicial sin bloqueo para conocer el cuatrimestre.
     const quarter = await findQuarterBeforeLock(
       connection,
       evaluationId,
       courseId,
     );
 
-    // Orden de bloqueo: cuatrimestre primero.
     await lockOpenQuarter(connection, courseId, quarter);
 
-    // Después se bloquea la evaluación.
     const evaluation = await findEvaluationForUpdate(
       connection,
       evaluationId,
@@ -274,11 +344,50 @@ export const deleteEvaluation = async (evaluationId, courseId) => {
       );
     }
 
+    const [recoveries] = await connection.execute(
+      `SELECT id
+       FROM evaluacion
+       WHERE evaluacion_base_id = ? AND curso_id = ?
+       FOR UPDATE`,
+      [evaluationId, courseId],
+    );
+
+    const evaluationIds = [
+      evaluationId,
+      ...recoveries.map((recovery) => recovery.id.toString()),
+    ];
+
+    const placeholders = evaluationIds.map(() => "?").join(", ");
+
+    await connection.execute(
+      `DELETE FROM nota
+       WHERE curso_id = ?
+         AND evaluacion_id IN (${placeholders})`,
+      [courseId, ...evaluationIds],
+    );
+
+    for (const recovery of recoveries) {
+      await connection.execute(
+        `DELETE FROM evaluacion
+         WHERE id = ? AND curso_id = ?`,
+        [recovery.id, courseId],
+      );
+    }
+
     await connection.execute(
       `DELETE FROM evaluacion
        WHERE id = ? AND curso_id = ?`,
       [evaluationId, courseId],
     );
+
+    if (evaluation.tipo === "integradora") {
+      await connection.execute(
+        `UPDATE cuatrimestre_estado
+     SET modalidad_cuatrimestral = NULL
+     WHERE curso_id = ? AND cuatrimestre = ?`,
+        [courseId, quarter],
+      );
+    }
 
     await connection.commit();
 

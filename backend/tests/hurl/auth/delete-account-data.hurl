@@ -8,7 +8,7 @@ Content-Type: application/json
 }
 HTTP 201
 [Captures]
-email_a: jsonpath "$.data.email"
+email_a: jsonpath "$.data.user.email"
 
 POST {{base_url}}/api/auth/login
 Content-Type: application/json
@@ -29,7 +29,7 @@ Content-Type: application/json
 }
 HTTP 201
 [Captures]
-email_b: jsonpath "$.data.email"
+email_b: jsonpath "$.data.user.email"
 
 POST {{base_url}}/api/auth/login
 Content-Type: application/json
@@ -55,8 +55,8 @@ HTTP 201
 [Captures]
 course_a: jsonpath "$.data.id"
 
-# 4. Crear alumno de A
-POST {{base_url}}/api/students
+# 4. Crear e inscribir alumno de A
+POST {{base_url}}/api/students/courses/{{course_a}}
 Authorization: Bearer {{token_a}}
 Content-Type: application/json
 {
@@ -66,11 +66,6 @@ Content-Type: application/json
 HTTP 201
 [Captures]
 student_a: jsonpath "$.data.id"
-
-# 5. Inscribir alumno
-POST {{base_url}}/api/students/{{student_a}}/courses/{{course_a}}
-Authorization: Bearer {{token_a}}
-HTTP 201
 
 # 6. Crear evaluación
 POST {{base_url}}/api/cursos/{{course_a}}/evaluaciones

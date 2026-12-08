@@ -27,6 +27,18 @@ export const getNotesByEvaluation = async (courseId, evaluationId, userId) => {
   return noteRepository.findNotesByEvaluation(courseId, evaluationId);
 };
 
+export const getNotesByCourse = async (courseId, userId) => {
+  const course = await courseRepository.findCourseById(courseId, userId);
+
+  if (!course) {
+    const error = new Error("Curso no encontrado");
+    error.statusCode = 404;
+    throw error;
+  }
+
+  return noteRepository.findNotesByCourse(courseId);
+};
+
 export const upsertNote = async (
   courseId,
   evaluationId,

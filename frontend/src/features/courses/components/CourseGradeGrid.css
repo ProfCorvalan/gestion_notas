@@ -1,0 +1,299 @@
+.course-grade-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.course-grade-grid-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.course-grade-grid-header h2 {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.course-grade-grid-error {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid #fecaca;
+  border-radius: 6px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 0.9rem;
+}
+
+.course-grade-grid-scroll {
+  width: 100%;
+  overflow: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  scrollbar-gutter: stable;
+}
+
+.course-grade-grid-table {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.9rem;
+}
+
+.course-grade-grid-table th,
+.course-grade-grid-table td {
+  min-width: 100px;
+  padding: 0.65rem 0.75rem;
+  border-right: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+  text-align: center;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.course-grade-grid-table th {
+  background: var(--color-surface-secondary);
+  font-weight: 600;
+}
+
+.course-grade-grid-table thead th {
+  position: sticky;
+  z-index: 2;
+}
+
+.course-grade-grid-table thead tr:first-child th {
+  top: 0;
+  height: 43px;
+}
+
+.course-grade-grid-table thead tr:nth-child(2) th {
+  top: 43px;
+  z-index: 2;
+}
+
+/* Encabezado vacío de numeración */
+.course-grade-grid-table thead th.course-grade-grid-number-header {
+  position: sticky;
+  top: 0;
+  left: 0;
+  z-index: 6;
+  width: 52px;
+  min-width: 52px;
+  max-width: 52px;
+  padding: 0;
+  background-color: #ffffff;
+}
+
+/* Numeración fija */
+.course-grade-grid-table tbody td.course-grade-grid-number {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  width: 52px;
+  min-width: 52px;
+  max-width: 52px;
+  padding-left: 0.35rem;
+  padding-right: 0.35rem;
+  background-color: #ffffff;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Columna Alumno fija */
+.course-grade-grid-table thead th.course-grade-grid-student-header {
+  position: sticky;
+  top: 0;
+  left: 52px;
+  z-index: 5;
+  width: 190px;
+  min-width: 190px;
+  max-width: 190px;
+  background-color: #ffffff;
+  text-align: center;
+}
+
+.course-grade-grid-table tbody th.course-grade-grid-student {
+  position: sticky;
+  left: 52px;
+  z-index: 4;
+  width: 190px;
+  min-width: 190px;
+  max-width: 190px;
+  background-color: #ffffff;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-weight: 500;
+}
+
+/* Fondos uniformes y opacos */
+.course-grade-grid-table tbody td,
+.course-grade-grid-table tbody th {
+  background-color: #ffffff;
+}
+
+.course-grade-grid-table tbody tr:hover td,
+.course-grade-grid-table tbody tr:hover th {
+  background-color: #f1f5f9;
+}
+
+/* Mantener opacidad en las columnas fijas */
+.course-grade-grid-table tbody td.course-grade-grid-number,
+.course-grade-grid-table tbody th.course-grade-grid-student {
+  opacity: 1;
+}
+
+/* Encabezados de evaluaciones */
+.course-grade-grid-evaluation-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.course-grade-grid-evaluation-header span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.course-grade-grid-delete-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 1.2rem;
+  cursor: pointer;
+}
+
+.course-grade-grid-delete-button:hover {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+/* Inputs de notas sin recuadros permanentes */
+.course-grade-grid-input {
+  width: 76px;
+  max-width: 100%;
+  padding: 0.45rem 0.35rem;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+  box-shadow: none;
+}
+
+.course-grade-grid-input:hover {
+  background: var(--color-surface-secondary);
+}
+
+.course-grade-grid-input:focus {
+  border-color: var(--color-primary);
+  background: var(--color-surface);
+  outline: none;
+  box-shadow: none;
+}
+
+.course-grade-grid-input:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+/* Nota final: siempre en negrita */
+.course-grade-grid-table tbody td.course-grade-grid-effective {
+  font-weight: 700;
+}
+
+/* Promedio */
+.course-grade-grid-average {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Intensificación */
+.course-grade-grid-intensification input {
+  width: 76px;
+}
+
+/* RITE */
+.course-grade-grid-rite select {
+  min-width: 70px;
+  padding: 0.4rem;
+  border: 1px solid var(--color-border);
+  border-radius: 5px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+/* Integradora */
+.course-grade-grid-integrative {
+  min-width: 110px;
+}
+
+/* Tabla vacía */
+.course-grade-grid-empty {
+  padding: 2rem !important;
+  color: var(--color-text-secondary);
+  text-align: center !important;
+  white-space: normal !important;
+}
+
+/* Bordes finales */
+.course-grade-grid-table th:last-child,
+.course-grade-grid-table td:last-child {
+  border-right: 0;
+}
+
+.course-grade-grid-table tbody tr:last-child td,
+.course-grade-grid-table tbody tr:last-child th {
+  border-bottom: 0;
+}
+
+@media (max-width: 640px) {
+  .course-grade-grid-table th,
+  .course-grade-grid-table td {
+    padding: 0.55rem;
+  }
+
+  .course-grade-grid-table thead th.course-grade-grid-student-header,
+  .course-grade-grid-table tbody th.course-grade-grid-student {
+    width: 155px;
+    min-width: 155px;
+    max-width: 155px;
+  }
+
+  .course-grade-grid-header h2 {
+    font-size: 1rem;
+  }
+}
+
+/* Igualar el fondo de Alumno al de las demás celdas */
+.course-grade-grid-table tbody th.course-grade-grid-student {
+  background: #ffffff !important;
+  color: var(--color-text) !important;
+  font-weight: 500;
+}
+
+/* Mismo comportamiento al pasar el cursor */
+.course-grade-grid-table tbody tr:hover th.course-grade-grid-student {
+  background: #f1f5f9 !important;
+}

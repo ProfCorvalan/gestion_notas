@@ -17,6 +17,17 @@ export const getQuartersByCourse = async (courseId, userId) => {
   return quarterRepository.findQuartersByCourse(courseId);
 };
 
+export const updateQuarterModality = async (
+  courseId,
+  quarter,
+  userId,
+  modality,
+) => {
+  await ensureCourseOwnership(courseId, userId);
+
+  return quarterRepository.updateQuarterModality(courseId, quarter, modality);
+};
+
 export const closeQuarter = async (courseId, quarter, userId) => {
   await ensureCourseOwnership(courseId, userId);
 

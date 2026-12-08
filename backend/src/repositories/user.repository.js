@@ -12,16 +12,27 @@ export const findUserByEmail = async (email) => {
   return rows[0] ?? null;
 };
 
-export const createUser = async (email, passwordHash) => {
-  const [result] = await pool.execute(
+export const createUser = async (connection, email, passwordHash) => {
+  const [result] = await connection.execute(
     `INSERT INTO usuario (email, password_hash)
      VALUES (?, ?)`,
     [email, passwordHash],
   );
 
+  const [rows] = await connection.execute(
+    `SELECT id, email, email_verificado, token_version
+     FROM usuario
+     WHERE id = ?`,
+    [result.insertId],
+  );
+
+  const user = rows[0];
+
   return {
-    id: result.insertId.toString(),
-    email,
+    id: user.id.toString(),
+    email: user.email,
+    emailVerificado: Boolean(user.email_verificado),
+    token_version: user.token_version,
   };
 };
 

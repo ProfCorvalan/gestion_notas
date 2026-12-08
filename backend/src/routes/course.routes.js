@@ -12,6 +12,11 @@ import {
 import * as courseController from "../controllers/course.controller.js";
 
 import * as enrollmentController from "../controllers/enrollment.controller.js";
+import {
+  getNotesByEvaluationSchema,
+  getNotesByCourseSchema,
+  upsertNoteSchema,
+} from "../schemas/note.schema.js";
 import { getStudentsByCourseSchema } from "../schemas/enrollment.schema.js";
 
 import * as evaluationController from "../controllers/evaluation.controller.js";
@@ -24,15 +29,13 @@ import {
 } from "../schemas/evaluation.schema.js";
 
 import * as noteController from "../controllers/note.controller.js";
-import {
-  getNotesByEvaluationSchema,
-  upsertNoteSchema,
-} from "../schemas/note.schema.js";
+
 import * as quarterController from "../controllers/quarter.controller.js";
 import {
   getQuartersSchema,
   closeQuarterSchema,
   reopenQuarterSchema,
+  updateQuarterModalitySchema,
 } from "../schemas/quarter.schema.js";
 import * as riteController from "../controllers/rite.controller.js";
 import { getRiteSchema, setManualRiteSchema } from "../schemas/rite.schema.js";
@@ -58,17 +61,24 @@ router.post("/", validate(createCourseSchema), courseController.createCourse);
 router.get("/", courseController.getCourses);
 router.get("/:id", validate(getCourseSchema), courseController.getCourseById);
 router.put("/:id", validate(updateCourseSchema), courseController.updateCourse);
+
 router.delete(
   "/:id",
   validate(deleteCourseSchema),
   courseController.deleteCourse,
 );
 
-// Inscripciones
+// Alumnos del Curso
 router.get(
   "/:courseId/students",
   validate(getStudentsByCourseSchema),
   enrollmentController.getStudentsByCourse,
+);
+
+router.get(
+  "/:courseId/notas",
+  validate(getNotesByCourseSchema),
+  noteController.getNotesByCourse,
 );
 
 // Evaluaciones
@@ -120,6 +130,12 @@ router.get(
   "/:courseId/cuatrimestres",
   validate(getQuartersSchema),
   quarterController.getQuartersByCourse,
+);
+
+router.patch(
+  "/:courseId/cuatrimestres/:cuatrimestre/modalidad",
+  validate(updateQuarterModalitySchema),
+  quarterController.updateQuarterModality,
 );
 
 router.patch(

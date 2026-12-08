@@ -1,20 +1,23 @@
+
 import "./Auth.css";
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { apiRequest } from "../../services/api.js";
+import { useAuth } from "./useAuth.js";
 
 function Register() {
+  const { login } = useAuth();
+  const navigate = useNavigate();
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
     setError("");
-    setSuccess("");
 
     if (password !== confirmPassword) {
       setError("Las contraseñas no coinciden.");
@@ -29,10 +32,9 @@ function Register() {
         body: JSON.stringify({ email, password }),
       });
 
-      setSuccess(response.message || "Cuenta creada correctamente.");
-      setEmail("");
-      setPassword("");
-      setConfirmPassword("");
+      login(response.data.user, response.data.accessToken);
+
+      navigate("/dashboard", { replace: true });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -91,7 +93,6 @@ function Register() {
           </div>
 
           {error && <p role="alert">{error}</p>}
-          {success && <p role="status">{success}</p>}
 
           <button type="submit" disabled={loading}>
             {loading ? "Creando cuenta..." : "Crear cuenta"}

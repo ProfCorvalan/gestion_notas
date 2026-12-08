@@ -118,7 +118,6 @@ export const deleteCourse = async (id, usuario_id) => {
   try {
     await connection.beginTransaction();
 
-    // 1. Bloquear los estados cuatrimestrales.
     await connection.execute(
       `SELECT cuatrimestre
        FROM cuatrimestre_estado
@@ -128,7 +127,6 @@ export const deleteCourse = async (id, usuario_id) => {
       [id],
     );
 
-    // 2. Bloquear el estado anual.
     await connection.execute(
       `SELECT curso_id
        FROM rite_anual_curso
@@ -137,7 +135,6 @@ export const deleteCourse = async (id, usuario_id) => {
       [id],
     );
 
-    // 3. Bloquear y verificar que el curso pertenezca al docente.
     const [courses] = await connection.execute(
       `SELECT id
        FROM curso
@@ -151,9 +148,6 @@ export const deleteCourse = async (id, usuario_id) => {
       return 0;
     }
 
-    // Desde acá continúa el código de eliminación existente.
-
-    // 1. Eliminar auditorías.
     await connection.execute(
       `DELETE FROM auditoria_actividad WHERE curso_id = ?`,
       [id],
@@ -174,7 +168,6 @@ export const deleteCourse = async (id, usuario_id) => {
       [id],
     );
 
-    // 2. Eliminar registros académicos dependientes.
     await connection.execute(`DELETE FROM nota WHERE curso_id = ?`, [id]);
 
     await connection.execute(`DELETE FROM intensificacion WHERE curso_id = ?`, [
@@ -185,7 +178,6 @@ export const deleteCourse = async (id, usuario_id) => {
 
     await connection.execute(`DELETE FROM rite_anual WHERE curso_id = ?`, [id]);
 
-    // 3. Eliminar recuperatorios antes de sus evaluaciones originales.
     await connection.execute(
       `DELETE FROM evaluacion
        WHERE curso_id = ? AND tipo = 'recuperatorio'`,
@@ -194,12 +186,10 @@ export const deleteCourse = async (id, usuario_id) => {
 
     await connection.execute(`DELETE FROM evaluacion WHERE curso_id = ?`, [id]);
 
-    // 4. Eliminar inscripciones.
     await connection.execute(`DELETE FROM inscripcion WHERE curso_id = ?`, [
       id,
     ]);
 
-    // 5. Eliminar estados de los registros anuales y cuatrimestrales.
     await connection.execute(
       `DELETE FROM cuatrimestre_estado WHERE curso_id = ?`,
       [id],
@@ -210,7 +200,6 @@ export const deleteCourse = async (id, usuario_id) => {
       [id],
     );
 
-    // 6. Eliminar el curso.
     const [result] = await connection.execute(
       `DELETE FROM curso
        WHERE id = ? AND usuario_id = ?`,

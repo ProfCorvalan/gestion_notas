@@ -15,6 +15,17 @@ export const getNotesByEvaluation = async (req, res) => {
   });
 };
 
+export const getNotesByCourse = async (req, res) => {
+  const { courseId } = req.validated.params;
+
+  const notes = await noteService.getNotesByCourse(courseId, req.user.id);
+
+  res.status(200).json({
+    status: "success",
+    data: notes,
+  });
+};
+
 export const upsertNote = async (req, res) => {
   const { courseId, evaluationId, enrollmentId } = req.validated.params;
 

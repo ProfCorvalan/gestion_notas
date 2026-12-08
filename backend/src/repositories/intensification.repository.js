@@ -143,11 +143,10 @@ export const upsertIntensification = async (
          nota = VALUES(nota)`,
       [enrollmentId, courseId, quarter, grade],
     );
-
-    // 6. Recalcular el RITE automático.
+    // 6. Actualizar el RITE automático.
     await updateAutomaticRite(connection, courseId, quarter, enrollmentId);
 
-    // 7. Confirmar ambas operaciones.
+    // 7. Confirmar la operación.
     await connection.commit();
 
     return {

@@ -41,18 +41,23 @@ const createEvaluationBodySchema = z
 
     orden: z.number().int().min(1).max(65535).default(1),
 
-    tipo: z.enum(["original", "recuperatorio"]).default("original"),
+    tipo: z
+      .enum(["original", "recuperatorio", "integradora"])
+      .default("original"),
 
     evaluacion_base_id: idSchema.optional(),
   })
   .strict()
   .refine(
-    (data) =>
-      (data.tipo === "original" && data.evaluacion_base_id === undefined) ||
-      (data.tipo === "recuperatorio" && data.evaluacion_base_id !== undefined),
+    (data) => {
+      if (data.tipo === "recuperatorio") {
+        return data.evaluacion_base_id !== undefined;
+      }
+
+      return data.evaluacion_base_id === undefined;
+    },
     {
-      message:
-        "Una evaluación original no admite evaluación base y un recuperatorio requiere una",
+      message: "Solo un recuperatorio admite evaluación base y requiere una",
       path: ["evaluacion_base_id"],
     },
   );

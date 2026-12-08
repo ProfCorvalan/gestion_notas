@@ -1,6 +1,7 @@
 import { randomBytes, createHash } from "node:crypto";
 import { pool } from "../config/database.js";
 import { sendEmail } from "./email.service.js";
+import { deleteSessionsByUserId } from "../repositories/session.repository.js";
 
 import {
   findUserByEmail,
@@ -126,6 +127,7 @@ export const resetPassword = async (token, newPassword) => {
     if (updatedRows !== 1) {
       throw new Error("No se pudo actualizar la contraseña");
     }
+    await deleteSessionsByUserId(connection, resetToken.usuario_id);
 
     await connection.commit();
 

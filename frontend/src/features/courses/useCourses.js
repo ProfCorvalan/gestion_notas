@@ -34,11 +34,18 @@ export function useCourses() {
 
       try {
         const data = await getCourses();
-        if (active) setCourses(data);
+
+        if (active) {
+          setCourses(Array.isArray(data) ? data : []);
+        }
       } catch (err) {
-        if (active) setError(err.message);
+        if (active) {
+          setError(err?.message || "No se pudieron cargar los cursos.");
+        }
       } finally {
-        if (active) setLoading(false);
+        if (active) {
+          setLoading(false);
+        }
       }
     };
 
