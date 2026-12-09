@@ -42,6 +42,7 @@ function CourseDetail() {
     quarters,
     quarterRite,
     quarterIntensifications,
+    updateNoteLocally,
     refreshStudents,
     refreshEvaluations,
     refreshNotes,
@@ -205,9 +206,15 @@ function CourseDetail() {
   };
 
   const handleNoteSaved = async (evaluationId, enrollmentId, noteData) => {
-    await upsertNote(courseId, evaluationId, enrollmentId, noteData);
+    const savedNote = await upsertNote(
+      courseId,
+      evaluationId,
+      enrollmentId,
+      noteData,
+    );
 
-    await Promise.all([refreshNotes(), refreshQuarterRite()]);
+    updateNoteLocally(savedNote);
+    return savedNote;
   };
 
   const handleManualRiteSaved = async (enrollmentId, status) => {

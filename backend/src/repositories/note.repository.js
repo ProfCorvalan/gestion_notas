@@ -1,4 +1,5 @@
 import { pool } from "../config/database.js";
+import { calculateStudentAverage } from "./grade-calculation.repository.js";
 
 export const findNotesByEvaluation = async (courseId, evaluationId) => {
   const [rows] = await pool.execute(
@@ -173,12 +174,25 @@ export const upsertNote = async (
       ],
     );
 
-    // 6. Confirmar la operación.
+    // 6. Calcular el promedio actualizado antes de confirmar.
+    const promedio = await calculateStudentAverage(
+      connection,
+      courseId,
+      cuatrimestre,
+      enrollmentId,
+    );
+
     await connection.commit();
 
     return {
       id: result.insertId.toString(),
       affectedRows: result.affectedRows,
+      inscripcion_id: String(enrollmentId),
+      evaluacion_id: String(evaluationId),
+      cuatrimestre: Number(cuatrimestre),
+      estado: noteData.estado,
+      valor: noteData.valor ?? null,
+      promedio,
     };
   } catch (error) {
     try {

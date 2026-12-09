@@ -27,6 +27,7 @@ function CourseGradeGrid({
 
   const tableRef = useRef(null);
   const scrollRef = useRef(null);
+  const savingCellsRef = useRef(new Set());
 
   const quarterEvaluations = evaluations
     .filter((evaluation) => Number(evaluation.cuatrimestre) === Number(quarter))
@@ -223,66 +224,60 @@ function CourseGradeGrid({
     }
   };
 
-  const handleNoteBlur = async (enrollmentId, evaluationId, note, value) => {
+  const handleNoteSave = async (enrollmentId, evaluationId, note, value) => {
     const key = getCellKey(enrollmentId, evaluationId);
+
+    if (savingCellsRef.current.has(key)) return false;
+
     const normalizedValue = value.trim().replace(",", ".");
+    let noteData;
 
     if (!normalizedValue) {
       if (!note || note.estado === "sin_nota") {
         removeDraft(key);
-        return;
+        return true;
       }
 
-      setSaveError("");
-      setSavingCells((current) => ({ ...current, [key]: true }));
+      noteData = {
+        estado: "sin_nota",
+        valor: null,
+      };
+    } else {
+      if (!/^(?:[1-9](?:\.\d{0,2})?|10(?:\.0{0,2})?)$/.test(normalizedValue)) {
+        setSaveError("Ingresá una nota válida entre 1 y 10.");
+        return false;
+      }
 
-      try {
-        await onSaveNote(evaluationId, enrollmentId, {
-          estado: "sin_nota",
-          valor: null,
-        });
+      const numericValue = Number(normalizedValue);
 
+      if (
+        note?.estado === "calificada" &&
+        Number(note.valor) === numericValue
+      ) {
         removeDraft(key);
-      } catch (error) {
-        setSaveError(error?.message || "No se pudo borrar la nota.");
-      } finally {
-        setSavingCells((current) => {
-          const next = { ...current };
-          delete next[key];
-          return next;
-        });
+        return true;
       }
 
-      return;
+      noteData = {
+        estado: "calificada",
+        valor: numericValue,
+      };
     }
 
-    if (!/^(?:[1-9](?:\.\d{0,2})?|10(?:\.0{0,2})?)$/.test(normalizedValue)) {
-      setSaveError("Ingresá una nota válida entre 1 y 10.");
-      return;
-    }
-
-    const numericValue = Number(normalizedValue);
-
-    if (note?.estado === "calificada" && Number(note.valor) === numericValue) {
-      removeDraft(key);
-      return;
-    }
-
-    if (savingCells[key]) return;
-
+    savingCellsRef.current.add(key);
     setSaveError("");
     setSavingCells((current) => ({ ...current, [key]: true }));
 
     try {
-      await onSaveNote(evaluationId, enrollmentId, {
-        estado: "calificada",
-        valor: numericValue,
-      });
-
+      await onSaveNote(evaluationId, enrollmentId, noteData);
       removeDraft(key);
+      return true;
     } catch (error) {
       setSaveError(error?.message || "No se pudo guardar la nota.");
+      return false;
     } finally {
+      savingCellsRef.current.delete(key);
+
       setSavingCells((current) => {
         const next = { ...current };
         delete next[key];
@@ -291,7 +286,12 @@ function CourseGradeGrid({
     }
   };
 
-  const handleArrowNavigation = (event) => {
+  const handleArrowNavigation = async (
+    event,
+    enrollmentId,
+    evaluationId,
+    note,
+  ) => {
     const directions = {
       ArrowLeft: [0, -1],
       ArrowRight: [0, 1],
@@ -306,18 +306,21 @@ function CourseGradeGrid({
     event.preventDefault();
 
     const currentInput = event.currentTarget;
-    const row = Number(currentInput.dataset.gradeRow);
-    const column = Number(currentInput.dataset.gradeColumn);
+    const value = currentInput.value;
 
-    const nextRow = row + direction[0];
-    const nextColumn = column + direction[1];
+    const nextRow = Number(currentInput.dataset.gradeRow) + direction[0];
+    const nextColumn = Number(currentInput.dataset.gradeColumn) + direction[1];
 
     const nextInput = tableRef.current.querySelector(
       `input[data-grade-row="${nextRow}"][data-grade-column="${nextColumn}"]:not(:disabled)`,
     );
 
-    nextInput?.focus();
-    nextInput?.select();
+    const saved = await handleNoteSave(enrollmentId, evaluationId, note, value);
+
+    if (saved && nextInput) {
+      nextInput.focus();
+      nextInput.select();
+    }
   };
 
   const renderNoteInput = (
@@ -348,34 +351,28 @@ function CourseGradeGrid({
           updateDraft(key, event.target.value);
           setSaveError("");
         }}
-        onBlur={(event) =>
-          handleNoteBlur(
-            enrollmentId,
-            evaluationId,
-            note,
-            event.currentTarget.value,
-          )
-        }
         onKeyDown={(event) => {
           if (event.key === "Enter") {
             event.preventDefault();
-            event.currentTarget.blur();
+
+            handleNoteSave(
+              enrollmentId,
+              evaluationId,
+              note,
+              event.currentTarget.value,
+            );
+
             return;
           }
 
           if (event.key === "Escape") {
             event.preventDefault();
-
-            updateDraft(
-              key,
-              note?.estado === "calificada" ? String(note.valor) : "",
-            );
-
-            event.currentTarget.blur();
+            removeDraft(key);
+            setSaveError("");
             return;
           }
 
-          handleArrowNavigation(event);
+          handleArrowNavigation(event, enrollmentId, evaluationId, note);
         }}
       />
     );

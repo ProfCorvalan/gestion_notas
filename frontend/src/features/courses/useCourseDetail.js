@@ -47,6 +47,31 @@ export function useCourseDetail(courseId) {
     setNotes(Array.isArray(data) ? data : []);
   }, [courseId]);
 
+  const updateNoteLocally = useCallback((savedNote) => {
+    setNotes((current) =>
+      current.map((note) =>
+        String(note.inscripcion_id) === String(savedNote.inscripcion_id) &&
+        String(note.evaluacion_id) === String(savedNote.evaluacion_id)
+          ? {
+              ...note,
+              nota_id: savedNote.id,
+              estado: savedNote.estado,
+              valor: savedNote.valor,
+            }
+          : note,
+      ),
+    );
+
+    setQuarterRite((current) => ({
+      ...current,
+      [savedNote.cuatrimestre]: current[savedNote.cuatrimestre].map((item) =>
+        String(item.inscripcion_id) === String(savedNote.inscripcion_id)
+          ? { ...item, promedio: savedNote.promedio }
+          : item,
+      ),
+    }));
+  }, []);
+
   const refreshAnnualRite = useCallback(async () => {
     const quartersData = await getQuartersByCourse(courseId);
     const normalizedQuarters = Array.isArray(quartersData) ? quartersData : [];
@@ -210,6 +235,7 @@ export function useCourseDetail(courseId) {
     quarterIntensifications,
     loading,
     error,
+    updateNoteLocally,
     refreshStudents,
     refreshEvaluations,
     refreshNotes,
