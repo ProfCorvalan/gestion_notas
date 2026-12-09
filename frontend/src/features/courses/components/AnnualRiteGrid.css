@@ -1,4 +1,14 @@
 .annual-rite-grid {
+  --grid-line: #dbe3ed;
+  --grid-accent: #1e40af;
+  --grid-head-bg: #f8fafc;
+  --grid-frozen-bg: #f1f5f9;
+  --grid-hover-bg: #f5f9ff;
+  --grid-muted: #64748b;
+  --grid-number-w: 52px;
+  --grid-student-w: 155px;
+  --grid-head-h: 2.75rem;
+
   display: flex;
   flex-direction: column;
   gap: 1rem;
@@ -51,7 +61,7 @@
   padding: 0.45rem 0.85rem;
   color: #334155;
   background: #fff;
-  border: 1px solid #dbe3ed;
+  border: 1px solid var(--grid-line);
   border-radius: var(--radius-sm);
   font: inherit;
   font-size: 0.85rem;
@@ -70,18 +80,30 @@
   border-color: #bfdbfe;
 }
 
+.annual-rite-grid-button:focus-visible,
+.annual-rite-grid-edit:focus-visible {
+  outline: 3px solid rgb(29 78 216 / 18%);
+  outline-offset: 1px;
+}
+
+/* ---------- Contenedor con scroll ---------- */
+
 .annual-rite-grid-scroll {
   width: 100%;
   max-height: min(72vh, 850px);
   overflow: auto;
   background: #fff;
-  border: 1px solid #dbe3ed;
+  border: 1px solid var(--grid-line);
   border-radius: var(--radius-lg);
   box-shadow: 0 4px 16px rgb(15 23 42 / 4%);
   scrollbar-width: thin;
   scrollbar-color: #cbd5e1 transparent;
   overscroll-behavior: contain;
+  scroll-padding-top: var(--grid-head-h);
+  scroll-padding-left: calc(var(--grid-number-w) + var(--grid-student-w));
 }
+
+/* ---------- Tabla ---------- */
 
 .annual-rite-grid-table {
   width: max-content;
@@ -89,83 +111,138 @@
   border-collapse: separate;
   border-spacing: 0;
   font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .annual-rite-grid-table th,
 .annual-rite-grid-table td {
-  min-width: 110px;
-  padding: 0.7rem 0.85rem;
-  color: var(--color-text);
-  border-right: 1px solid #e2e8f0;
-  border-bottom: 1px solid #e2e8f0;
+  box-sizing: border-box;
+  min-width: 100px;
+  padding: 0.7rem 0.8rem;
+  background: #fff;
+  border-right: 1px solid var(--grid-line);
+  border-bottom: 1px solid var(--grid-line);
   text-align: center;
   vertical-align: middle;
   white-space: nowrap;
 }
 
 .annual-rite-grid-table th {
-  position: sticky;
-  top: 0;
-  z-index: 2;
   color: #475569;
-  background: #f8fafc;
-  font-weight: 700;
 }
 
-.annual-rite-grid-table tr:last-child td {
-  border-bottom: 0;
+.annual-rite-grid-table td {
+  color: var(--color-text);
 }
 
-.annual-rite-grid-table th:last-child,
-.annual-rite-grid-table td:last-child {
+.annual-rite-grid-table thead th:last-child,
+.annual-rite-grid-table tbody td:last-child,
+.annual-rite-grid-table tbody th:last-child {
   border-right: 0;
 }
 
-.annual-rite-grid-number {
-  position: sticky;
-  left: 0;
-  z-index: 3;
-  min-width: 52px !important;
-  width: 52px;
-  background: #f8fafc;
+.annual-rite-grid-table tbody tr:last-child td,
+.annual-rite-grid-table tbody tr:last-child th {
+  border-bottom: 0;
 }
 
-.annual-rite-grid-student {
+/* ---------- Cabecera sticky ---------- */
+
+.annual-rite-grid-table thead th {
   position: sticky;
-  left: 52px;
+  top: 0;
+  z-index: 2;
+  height: var(--grid-head-h);
+  background: var(--grid-head-bg);
+  font-weight: 700;
+}
+
+/* ---------- Columnas congeladas ---------- */
+
+.annual-rite-grid-table .annual-rite-grid-number,
+.annual-rite-grid-table .annual-rite-grid-student {
+  position: sticky;
+}
+
+.annual-rite-grid-table .annual-rite-grid-number {
+  left: 0;
   z-index: 3;
-  min-width: 190px !important;
-  text-align: left !important;
-  background: #fff;
+  width: var(--grid-number-w);
+  min-width: var(--grid-number-w);
+  max-width: var(--grid-number-w);
+  padding-inline: 0.35rem;
+}
+
+.annual-rite-grid-table .annual-rite-grid-student {
+  left: var(--grid-number-w);
+  z-index: 4;
+  width: var(--grid-student-w);
+  min-width: var(--grid-student-w);
+  max-width: var(--grid-student-w);
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.annual-rite-grid-table tbody .annual-rite-grid-number {
+  color: var(--grid-muted);
+  font-size: 0.8rem;
+}
+
+.annual-rite-grid-table tbody .annual-rite-grid-student {
   font-weight: 600;
 }
 
 .annual-rite-grid-table thead .annual-rite-grid-number,
 .annual-rite-grid-table thead .annual-rite-grid-student {
-  z-index: 4;
-  background: #f1f5f9;
+  background: var(--grid-frozen-bg);
 }
 
-.annual-rite-grid-table tbody tr:hover td {
-  background: #f5f9ff;
+.annual-rite-grid-table thead .annual-rite-grid-number {
+  z-index: 6;
+  padding: 0;
 }
 
-.annual-rite-grid-table tbody tr:hover .annual-rite-grid-number,
-.annual-rite-grid-table tbody tr:hover .annual-rite-grid-student {
-  background: #f5f9ff;
+.annual-rite-grid-table thead .annual-rite-grid-student {
+  z-index: 5;
 }
 
-.annual-rite-grid-grade {
+/* ---------- Filas y hover ---------- */
+
+.annual-rite-grid-table tbody tr {
+  --row-bg: #fff;
+  --number-bg: var(--grid-head-bg);
+}
+
+.annual-rite-grid-table tbody tr:hover {
+  --row-bg: var(--grid-hover-bg);
+  --number-bg: var(--grid-hover-bg);
+}
+
+.annual-rite-grid-table tbody td,
+.annual-rite-grid-table tbody th {
+  background: var(--row-bg);
+  transition: background-color 120ms ease;
+}
+
+.annual-rite-grid-table tbody .annual-rite-grid-number {
+  background: var(--number-bg);
+}
+
+/* ---------- Columnas de datos ---------- */
+
+.annual-rite-grid-table .annual-rite-grid-grade {
   color: #1e3a8a;
   font-weight: 700;
-  font-variant-numeric: tabular-nums;
 }
 
-.annual-rite-grid-empty {
-  padding: 1.5rem !important;
-  color: #64748b !important;
-  text-align: center !important;
-  background: #fff !important;
+/* ---------- Estado vacío y mensajes ---------- */
+
+.annual-rite-grid-table tbody td.annual-rite-grid-empty {
+  padding: 1.5rem;
+  color: var(--grid-muted);
+  background: #fff;
+  white-space: normal;
 }
 
 .annual-rite-grid-message {
@@ -331,7 +408,14 @@
   cursor: not-allowed;
 }
 
+/* ---------- Mobile ---------- */
+
 @media (max-width: 640px) {
+  .annual-rite-grid {
+    --grid-number-w: 0px;
+    --grid-student-w: 125px;
+  }
+
   .annual-rite-grid-header {
     align-items: flex-start;
   }
@@ -344,6 +428,7 @@
   .annual-rite-grid-scroll {
     max-height: 68vh;
     border-radius: var(--radius-md);
+    -webkit-overflow-scrolling: touch;
   }
 
   .annual-rite-grid-table {
@@ -352,7 +437,13 @@
 
   .annual-rite-grid-table th,
   .annual-rite-grid-table td {
-    padding: 0.6rem;
+    min-width: 76px;
+    padding: 0.45rem 0.35rem;
+  }
+
+  .annual-rite-grid-table thead .annual-rite-grid-number,
+  .annual-rite-grid-table tbody .annual-rite-grid-number {
+    display: none;
   }
 
   .annual-rite-modal-actions {
@@ -367,7 +458,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .annual-rite-grid-button,
-  .annual-rite-grid-edit {
+  .annual-rite-grid-edit,
+  .annual-rite-grid-table tbody td,
+  .annual-rite-grid-table tbody th {
     transition: none;
   }
 }

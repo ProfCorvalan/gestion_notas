@@ -1,5 +1,5 @@
 import { pool } from "../config/database.js";
-import { updateAutomaticRite } from "./rite.repository.js";
+import { updateAutomaticRitesForQuarter } from "./rite.repository.js";
 import { recalculateAnnualRite } from "./riteAnnual.repository.js";
 
 export const findQuartersByCourse = async (courseId) => {
@@ -143,16 +143,7 @@ export const updateQuarterStatus = async (
     }
 
     if (newStatus === "cerrado") {
-      const [enrollments] = await connection.execute(
-        `SELECT id
-         FROM inscripcion
-         WHERE curso_id = ?`,
-        [courseId],
-      );
-
-      for (const enrollment of enrollments) {
-        await updateAutomaticRite(connection, courseId, quarter, enrollment.id);
-      }
+      await updateAutomaticRitesForQuarter(connection, courseId, quarter);
     }
 
     await connection.execute(

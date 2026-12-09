@@ -1,13 +1,14 @@
 import { pool } from "../config/database.js";
-import { calculateStudentAverage } from "./grade-calculation.repository.js";
+import {
+  calculateStudentAverage,
+  calculateCourseAverages,
+} from "./grade-calculation.repository.js";
 
 // Consultar el RITE anual de todos los alumnos del curso.
-
 export const findAnnualRiteByCourse = async (courseId) => {
   const connection = await pool.getConnection();
 
   try {
-    // Obtener el estado general del registro anual.
     const [annualRows] = await connection.execute(
       `SELECT estado
        FROM rite_anual_curso
@@ -31,8 +32,8 @@ export const findAnnualRiteByCourse = async (courseId) => {
          ix2.nota AS intensificacion_2
        FROM inscripcion i
        INNER JOIN alumno a
-  ON a.id = i.alumno_id
- AND a.usuario_id = i.usuario_id
+         ON a.id = i.alumno_id
+        AND a.usuario_id = i.usuario_id
        LEFT JOIN rite_anual ra
          ON ra.inscripcion_id = i.id
         AND ra.curso_id = i.curso_id
@@ -57,51 +58,45 @@ export const findAnnualRiteByCourse = async (courseId) => {
       [courseId],
     );
 
-    const students = await Promise.all(
-      rows.map(async (row) => {
-        const average1 = await calculateStudentAverage(
-          connection,
-          courseId,
-          1,
-          row.inscripcion_id,
-        );
+    // Obtener los promedios de ambos cuatrimestres en bloque.
+    const averages1 = await calculateCourseAverages(connection, courseId, 1);
 
-        const average2 = await calculateStudentAverage(
-          connection,
-          courseId,
-          2,
-          row.inscripcion_id,
-        );
+    const averages2 = await calculateCourseAverages(connection, courseId, 2);
 
-        const grade1 =
-          row.intensificacion_1 !== null && Number(row.intensificacion_1) >= 7
-            ? Number(row.intensificacion_1)
-            : average1;
+    const students = rows.map((row) => {
+      const enrollmentId = String(row.inscripcion_id);
 
-        const grade2 =
-          row.intensificacion_2 !== null && Number(row.intensificacion_2) >= 7
-            ? Number(row.intensificacion_2)
-            : average2;
+      const average1 = averages1.get(enrollmentId) ?? null;
+      const average2 = averages2.get(enrollmentId) ?? null;
 
-        const notaFinalAnual =
-          grade1 === null || grade2 === null
-            ? null
-            : Number(((grade1 + grade2) / 2).toFixed(2));
+      const grade1 =
+        row.intensificacion_1 !== null && Number(row.intensificacion_1) >= 7
+          ? Number(row.intensificacion_1)
+          : average1;
 
-        return {
-          inscripcion_id: String(row.inscripcion_id),
-          alumno_id: String(row.alumno_id),
-          apellido: row.apellido,
-          nombre: row.nombre,
-          rite: row.rite,
-          origen: row.origen,
-          actualizado_en: row.actualizado_en,
-          nota_final_anual: notaFinalAnual,
-          rite_cuatrimestre_1: row.rite_cuatrimestre_1,
-          rite_cuatrimestre_2: row.rite_cuatrimestre_2,
-        };
-      }),
-    );
+      const grade2 =
+        row.intensificacion_2 !== null && Number(row.intensificacion_2) >= 7
+          ? Number(row.intensificacion_2)
+          : average2;
+
+      const notaFinalAnual =
+        grade1 === null || grade2 === null
+          ? null
+          : Number(((grade1 + grade2) / 2).toFixed(2));
+
+      return {
+        inscripcion_id: enrollmentId,
+        alumno_id: String(row.alumno_id),
+        apellido: row.apellido,
+        nombre: row.nombre,
+        rite: row.rite,
+        origen: row.origen,
+        actualizado_en: row.actualizado_en,
+        nota_final_anual: notaFinalAnual,
+        rite_cuatrimestre_1: row.rite_cuatrimestre_1,
+        rite_cuatrimestre_2: row.rite_cuatrimestre_2,
+      };
+    });
 
     return {
       estado_registro_anual: annualRows[0]?.estado ?? null,
@@ -151,96 +146,108 @@ export const recalculateAnnualRite = async (
     return [];
   }
 
-  // 3. Obtener las inscripciones que se deben procesar.
-  const enrollmentQuery = enrollmentId
-    ? `SELECT id
-       FROM inscripcion
-       WHERE curso_id = ? AND id = ?`
-    : `SELECT id
-       FROM inscripcion
-       WHERE curso_id = ?`;
+  // 3. Obtener las inscripciones, RITE e intensificaciones.
+  const enrollmentFilter = enrollmentId !== null ? "AND i.id = ?" : "";
 
-  const enrollmentParams = enrollmentId ? [courseId, enrollmentId] : [courseId];
+  const enrollmentParams =
+    enrollmentId !== null ? [courseId, enrollmentId] : [courseId];
 
   const [enrollments] = await connection.execute(
-    enrollmentQuery,
+    `SELECT
+       i.id AS inscripcion_id,
+       r1.estado AS estado_1,
+       r2.estado AS estado_2,
+       ix1.nota AS intensificacion_1,
+       ix2.nota AS intensificacion_2
+     FROM inscripcion i
+     LEFT JOIN rite r1
+       ON r1.inscripcion_id = i.id
+      AND r1.curso_id = i.curso_id
+      AND r1.cuatrimestre = 1
+     LEFT JOIN rite r2
+       ON r2.inscripcion_id = i.id
+      AND r2.curso_id = i.curso_id
+      AND r2.cuatrimestre = 2
+     LEFT JOIN intensificacion ix1
+       ON ix1.inscripcion_id = i.id
+      AND ix1.curso_id = i.curso_id
+      AND ix1.cuatrimestre = 1
+     LEFT JOIN intensificacion ix2
+       ON ix2.inscripcion_id = i.id
+      AND ix2.curso_id = i.curso_id
+      AND ix2.cuatrimestre = 2
+     WHERE i.curso_id = ?
+       ${enrollmentFilter}`,
     enrollmentParams,
   );
 
-  const results = [];
+  // 4. Obtener los promedios.
+  let averages1;
+  let averages2;
 
-  for (const enrollment of enrollments) {
-    const currentEnrollmentId = enrollment.id;
-
-    // 4. Obtener los dos RITE cuatrimestrales y sus intensificaciones.
-    const [rites] = await connection.execute(
-      `SELECT
-         r.cuatrimestre,
-         r.estado,
-         ix.nota AS nota_intensificacion
-       FROM rite r
-       LEFT JOIN intensificacion ix
-         ON ix.inscripcion_id = r.inscripcion_id
-        AND ix.curso_id = r.curso_id
-        AND ix.cuatrimestre = r.cuatrimestre
-       WHERE r.inscripcion_id = ?
-         AND r.curso_id = ?
-         AND r.cuatrimestre IN (1, 2)`,
-      [currentEnrollmentId, courseId],
-    );
-
-    const riteByQuarter = new Map(
-      rites.map((rite) => [Number(rite.cuatrimestre), rite]),
-    );
-
-    const rite1 = riteByQuarter.get(1);
-    const rite2 = riteByQuarter.get(2);
-
-    // No calcular si falta el RITE de alguno de los cuatrimestres.
-    if (!rite1 || !rite2) {
-      continue;
-    }
-
-    // 5. Determinar el estado anual.
-    const quarterStatuses = [rite1.estado, rite2.estado];
-
-    let annualStatus;
-
-    if (quarterStatuses.includes("TED")) {
-      annualStatus = "TED";
-    } else if (quarterStatuses.includes("TEP")) {
-      annualStatus = "TEP";
-    } else {
-      annualStatus = "TEA";
-    }
-
-    // 6. Calcular los promedios cuatrimestrales originales.
+  if (enrollmentId !== null) {
     const average1 = await calculateStudentAverage(
       connection,
       courseId,
       1,
-      currentEnrollmentId,
+      enrollmentId,
     );
 
     const average2 = await calculateStudentAverage(
       connection,
       courseId,
       2,
-      currentEnrollmentId,
+      enrollmentId,
     );
 
-    // Una intensificación aprobada reemplaza el promedio
-    // únicamente para el cálculo de la nota final anual.
+    averages1 = new Map([[String(enrollmentId), average1]]);
+    averages2 = new Map([[String(enrollmentId), average2]]);
+  } else {
+    averages1 = await calculateCourseAverages(connection, courseId, 1);
+
+    averages2 = await calculateCourseAverages(connection, courseId, 2);
+  }
+
+  const results = [];
+  const ritesToSave = [];
+
+  // 5. Calcular el RITE anual y la nota final de cada inscripción.
+  for (const enrollment of enrollments) {
+    const rite1 = enrollment.estado_1;
+    const rite2 = enrollment.estado_2;
+
+    // No calcular si falta el RITE de alguno de los cuatrimestres.
+    if (!rite1 || !rite2) {
+      continue;
+    }
+
+    let annualStatus;
+
+    if (rite1 === "TED" || rite2 === "TED") {
+      annualStatus = "TED";
+    } else if (rite1 === "TEP" || rite2 === "TEP") {
+      annualStatus = "TEP";
+    } else {
+      annualStatus = "TEA";
+    }
+
+    const currentEnrollmentId = String(enrollment.inscripcion_id);
+
+    const average1 = averages1.get(currentEnrollmentId) ?? null;
+    const average2 = averages2.get(currentEnrollmentId) ?? null;
+
+    // La intensificación aprobada reemplaza el promedio
+    // únicamente para calcular la nota final anual.
     const grade1 =
-      rite1.nota_intensificacion !== null &&
-      Number(rite1.nota_intensificacion) >= 7
-        ? Number(rite1.nota_intensificacion)
+      enrollment.intensificacion_1 !== null &&
+      Number(enrollment.intensificacion_1) >= 7
+        ? Number(enrollment.intensificacion_1)
         : average1;
 
     const grade2 =
-      rite2.nota_intensificacion !== null &&
-      Number(rite2.nota_intensificacion) >= 7
-        ? Number(rite2.nota_intensificacion)
+      enrollment.intensificacion_2 !== null &&
+      Number(enrollment.intensificacion_2) >= 7
+        ? Number(enrollment.intensificacion_2)
         : average2;
 
     const annualGrade =
@@ -248,44 +255,41 @@ export const recalculateAnnualRite = async (
         ? null
         : Number(((grade1 + grade2) / 2).toFixed(2));
 
-    // 7. Consultar el RITE anual existente.
-    const [existingRites] = await connection.execute(
-      `SELECT origen
-       FROM rite_anual
-       WHERE inscripcion_id = ?
-         AND curso_id = ?
-       FOR UPDATE`,
-      [currentEnrollmentId, courseId],
-    );
-
-    if (existingRites.length === 0) {
-      // Crear un registro automático si todavía no existe.
-      await connection.execute(
-        `INSERT INTO rite_anual (
-           inscripcion_id,
-           curso_id,
-           estado,
-           origen
-         ) VALUES (?, ?, ?, 'automatico')`,
-        [currentEnrollmentId, courseId, annualStatus],
-      );
-    } else if (existingRites[0].origen === "automatico") {
-      // Actualizar únicamente los registros automáticos.
-      await connection.execute(
-        `UPDATE rite_anual
-         SET estado = ?
-         WHERE inscripcion_id = ?
-           AND curso_id = ?
-           AND origen = 'automatico'`,
-        [annualStatus, currentEnrollmentId, courseId],
-      );
-    }
+    ritesToSave.push([currentEnrollmentId, courseId, annualStatus]);
 
     results.push({
-      inscripcion_id: String(currentEnrollmentId),
+      inscripcion_id: currentEnrollmentId,
       rite: annualStatus,
       nota_final_anual: annualGrade,
     });
+  }
+
+  // 6. Insertar o actualizar los RITE anuales por lotes.
+  // Los registros manuales se preservan.
+  const batchSize = 250;
+
+  for (let index = 0; index < ritesToSave.length; index += batchSize) {
+    const batch = ritesToSave.slice(index, index + batchSize);
+
+    const values = batch.map(() => "(?, ?, ?, 'automatico')").join(", ");
+
+    const params = batch.flat();
+
+    await connection.execute(
+      `INSERT INTO rite_anual (
+         inscripcion_id,
+         curso_id,
+         estado,
+         origen
+       )
+       VALUES ${values}
+       ON DUPLICATE KEY UPDATE
+         estado = CASE
+           WHEN origen = 'automatico' THEN VALUES(estado)
+           ELSE estado
+         END`,
+      params,
+    );
   }
 
   return results;
@@ -337,9 +341,10 @@ export const setAnnualRite = async (courseId, enrollmentId, status) => {
     // Obtener el estado anterior.
     const [riteRows] = await connection.execute(
       `SELECT estado, origen
-        FROM rite_anual
-        WHERE inscripcion_id = ? AND curso_id = ?
-        FOR UPDATE`,
+       FROM rite_anual
+       WHERE inscripcion_id = ?
+         AND curso_id = ?
+       FOR UPDATE`,
       [enrollmentId, courseId],
     );
 
@@ -362,8 +367,10 @@ export const setAnnualRite = async (courseId, enrollmentId, status) => {
     if (riteRows.length > 0) {
       await connection.execute(
         `UPDATE rite_anual
-         SET estado = ?, origen = 'manual'
-         WHERE inscripcion_id = ? AND curso_id = ?`,
+         SET estado = ?,
+             origen = 'manual'
+         WHERE inscripcion_id = ?
+           AND curso_id = ?`,
         [status, enrollmentId, courseId],
       );
     } else {
@@ -373,7 +380,8 @@ export const setAnnualRite = async (courseId, enrollmentId, status) => {
            curso_id,
            estado,
            origen
-         ) VALUES (?, ?, ?, 'manual')`,
+         )
+         VALUES (?, ?, ?, 'manual')`,
         [enrollmentId, courseId, status],
       );
     }
@@ -457,7 +465,8 @@ export const updateAnnualRiteStatus = async (
     const [rows] = await connection.execute(
       `SELECT estado
        FROM rite_anual_curso
-       WHERE curso_id = ? AND usuario_id = ?
+       WHERE curso_id = ?
+         AND usuario_id = ?
        FOR UPDATE`,
       [courseId, userId],
     );
@@ -490,7 +499,8 @@ export const updateAnnualRiteStatus = async (
              WHEN ? = 'cerrado' THEN CURRENT_TIMESTAMP
              ELSE NULL
            END
-       WHERE curso_id = ? AND usuario_id = ?`,
+       WHERE curso_id = ?
+         AND usuario_id = ?`,
       [newStatus, newStatus, courseId, userId],
     );
 
@@ -501,7 +511,8 @@ export const updateAnnualRiteStatus = async (
          usuario_id,
          accion,
          motivo
-       ) VALUES (?, ?, ?, ?)`,
+       )
+       VALUES (?, ?, ?, ?)`,
       [courseId, userId, action, motivo],
     );
 

@@ -5,20 +5,15 @@ if (!API_URL) {
 }
 
 let accessToken = null;
+let csrfToken = null;
 let refreshPromise = null;
 
 export const setAccessToken = (token) => {
   accessToken = token;
 };
 
-const getCookie = (name) => {
-  const cookie = document.cookie
-    .split("; ")
-    .find((item) => item.startsWith(`${name}=`));
-
-  return cookie
-    ? decodeURIComponent(cookie.split("=").slice(1).join("="))
-    : null;
+export const setCsrfToken = (token) => {
+  csrfToken = token;
 };
 
 const createHeaders = (options, path) => {
@@ -33,8 +28,6 @@ const createHeaders = (options, path) => {
   }
 
   if (path === "/auth/refresh" || path === "/auth/logout") {
-    const csrfToken = getCookie("csrf_token");
-
     if (csrfToken) {
       headers.set("X-CSRF-Token", csrfToken);
     }
@@ -70,6 +63,10 @@ const parseResponse = async (response) => {
     error.status = response.status;
 
     throw error;
+  }
+
+  if (data?.data?.csrfToken) {
+    setCsrfToken(data.data.csrfToken);
   }
 
   return data;
@@ -112,7 +109,7 @@ export const apiRequest = async (path, options = {}) => {
 
   let response = await fetchRequest(path, options);
 
-  const excludedPaths = ["/auth/login", "/auth/logout"];
+  const excludedPaths = ["/auth/login", "/auth/logout", "/auth/csrf"];
 
   if (response.status === 401 && !excludedPaths.includes(path)) {
     const refreshed = await refreshAccessToken();

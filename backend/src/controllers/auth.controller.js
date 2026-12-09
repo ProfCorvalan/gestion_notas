@@ -22,7 +22,6 @@ import {
 
 export const register = async (req, res) => {
   const result = await registerUser(req.validated.body);
-
   const maxAge = SESSION_DURATION_DAYS * 24 * 60 * 60 * 1000;
 
   res.cookie(SESSION_COOKIE_NAME, result.refreshToken, {
@@ -41,6 +40,7 @@ export const register = async (req, res) => {
     data: {
       user: result.user,
       accessToken: result.accessToken,
+      csrfToken: result.csrfToken,
       tokenType: "Bearer",
       expiresIn: JWT_EXPIRES_IN,
     },
@@ -57,24 +57,49 @@ export const login = async (req, res) => {
     });
   }
 
+  const maxAge = SESSION_DURATION_DAYS * 24 * 60 * 60 * 1000;
+
   res.cookie(SESSION_COOKIE_NAME, result.refreshToken, {
     ...SESSION_COOKIE_OPTIONS,
-    maxAge: SESSION_DURATION_DAYS * 24 * 60 * 60 * 1000,
+    maxAge,
   });
 
   res.cookie(CSRF_COOKIE_NAME, result.csrfToken, {
     ...CSRF_COOKIE_OPTIONS,
-    maxAge: SESSION_DURATION_DAYS * 24 * 60 * 60 * 1000,
+    maxAge,
   });
 
-  res.status(200).json({
+  return res.status(200).json({
     status: "success",
     message: "Inicio de sesión correcto",
     data: {
       user: result.user,
       accessToken: result.accessToken,
+      csrfToken: result.csrfToken,
       tokenType: "Bearer",
       expiresIn: JWT_EXPIRES_IN,
+    },
+  });
+};
+
+// Devuelve el token CSRF de la cookie al frontend autorizado.
+// La protección de origen se aplica mediante CORS.
+export const getCsrfToken = (req, res) => {
+  const csrfToken = req.cookies?.[CSRF_COOKIE_NAME];
+
+  res.set("Cache-Control", "no-store");
+
+  if (!csrfToken) {
+    return res.status(401).json({
+      status: "error",
+      message: "No existe un token CSRF",
+    });
+  }
+
+  return res.status(200).json({
+    status: "success",
+    data: {
+      csrfToken,
     },
   });
 };
@@ -113,6 +138,7 @@ export const refreshSession = async (req, res) => {
     data: {
       user: result.user,
       accessToken: result.accessToken,
+      csrfToken: result.csrfToken,
       tokenType: "Bearer",
       expiresIn: JWT_EXPIRES_IN,
     },

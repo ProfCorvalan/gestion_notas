@@ -3,6 +3,7 @@ import { Router } from "express";
 import {
   register,
   login,
+  getCsrfToken,
   getMe,
   removeAccount,
   forgotPassword,
@@ -31,6 +32,8 @@ import {
 import { authenticate } from "../middlewares/auth.middleware.js";
 
 const router = Router();
+
+router.get("/csrf", getCsrfToken);
 
 router.post("/register", registerLimiter, validate(registerSchema), register);
 

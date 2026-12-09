@@ -1,5 +1,8 @@
 import { pool } from "../config/database.js";
-import { calculateStudentAverage } from "./grade-calculation.repository.js";
+import {
+  calculateStudentAverage,
+  calculateCourseAverages,
+} from "./grade-calculation.repository.js";
 import { recalculateAnnualRite } from "./riteAnnual.repository.js";
 
 export const findRiteByCourseAndQuarter = async (courseId, quarter) => {
@@ -56,6 +59,99 @@ export const findRiteByCourseAndQuarter = async (courseId, quarter) => {
     }));
   } finally {
     connection.release();
+  }
+};
+
+export const updateAutomaticRitesForQuarter = async (
+  connection,
+  courseId,
+  quarter,
+) => {
+  // Obtener todos los promedios con una sola consulta.
+  const averages = await calculateCourseAverages(connection, courseId, quarter);
+
+  // Obtener todas las intensificaciones con una sola consulta.
+  const [intensifications] = await connection.execute(
+    `SELECT inscripcion_id, nota
+     FROM intensificacion
+     WHERE curso_id = ?
+       AND cuatrimestre = ?`,
+    [courseId, quarter],
+  );
+
+  const intensificationMap = new Map(
+    intensifications.map((item) => [
+      String(item.inscripcion_id),
+      Number(item.nota),
+    ]),
+  );
+
+  const rites = [];
+
+  for (const [enrollmentId, average] of averages) {
+    const intensification = intensificationMap.get(enrollmentId);
+
+    let status = null;
+
+    if (intensification !== undefined && intensification >= 7) {
+      status = "TEA";
+    } else if (average !== null) {
+      status = average >= 7 ? "TEA" : "TEP";
+    }
+
+    if (status !== null) {
+      rites.push([enrollmentId, courseId, quarter, status]);
+    }
+  }
+
+  // Eliminar únicamente RITE automáticos que ya no corresponden.
+  if (rites.length === 0) {
+    await connection.execute(
+      `DELETE FROM rite
+       WHERE curso_id = ?
+         AND cuatrimestre = ?
+         AND origen = 'automatico'`,
+      [courseId, quarter],
+    );
+  } else {
+    const enrollmentIds = rites.map(([id]) => id);
+    const placeholders = enrollmentIds.map(() => "?").join(", ");
+
+    await connection.execute(
+      `DELETE FROM rite
+       WHERE curso_id = ?
+         AND cuatrimestre = ?
+         AND origen = 'automatico'
+         AND inscripcion_id NOT IN (${placeholders})`,
+      [courseId, quarter, ...enrollmentIds],
+    );
+
+    // Insertar o actualizar en lotes.
+    const batchSize = 250;
+
+    for (let index = 0; index < rites.length; index += batchSize) {
+      const batch = rites.slice(index, index + batchSize);
+
+      const values = batch.map(() => "(?, ?, ?, ?, 'automatico')").join(", ");
+      const params = batch.flat();
+
+      await connection.execute(
+        `INSERT INTO rite (
+           inscripcion_id,
+           curso_id,
+           cuatrimestre,
+           estado,
+           origen
+         )
+         VALUES ${values}
+         ON DUPLICATE KEY UPDATE
+           estado = CASE
+             WHEN origen = 'automatico' THEN VALUES(estado)
+             ELSE estado
+           END`,
+        params,
+      );
+    }
   }
 };
 

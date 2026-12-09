@@ -128,7 +128,7 @@
   }
 
   .student-form-actions {
-    flex-direction: column;
+    flex-direction: column-reverse;
   }
 
   .student-form-actions button {

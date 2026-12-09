@@ -1,7 +1,10 @@
-
 import { useEffect, useState } from "react";
 import { AuthContext } from "./AuthContext.jsx";
-import { apiRequest, setAccessToken } from "../../services/api.js";
+import {
+  apiRequest,
+  setAccessToken,
+  setCsrfToken,
+} from "../../services/api.js";
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -12,9 +15,9 @@ export function AuthProvider({ children }) {
 
     const restoreSession = async () => {
       try {
-        const response = await apiRequest("/auth/refresh", {
-          method: "POST",
-        });
+        await apiRequest("/auth/csrf");
+
+        const response = await apiRequest("/auth/refresh");
 
         if (!mounted) return;
 
@@ -25,6 +28,7 @@ export function AuthProvider({ children }) {
 
         setUser(null);
         setAccessToken(null);
+        setCsrfToken(null);
       } finally {
         if (mounted) {
           setLoading(false);
@@ -52,6 +56,7 @@ export function AuthProvider({ children }) {
     } finally {
       setUser(null);
       setAccessToken(null);
+      setCsrfToken(null);
     }
   };
 
