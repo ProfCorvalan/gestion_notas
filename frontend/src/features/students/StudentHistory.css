@@ -2,36 +2,55 @@
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
+  width: 100%;
+  min-width: 0;
 }
 
 .student-history-back {
   width: fit-content;
-  color: var(--color-muted);
+  color: var(--color-muted, #64748b);
   font-size: 0.9rem;
+  font-weight: 600;
   text-decoration: none;
+  transition: color 150ms ease;
 }
 
 .student-history-back:hover {
-  color: var(--color-text);
+  color: var(--color-primary, #1d4ed8);
+}
+
+.student-history-back:focus-visible,
+.student-history-course-header a:focus-visible {
+  outline: 3px solid rgb(59 130 246 / 25%);
+  outline-offset: 3px;
+  border-radius: 3px;
 }
 
 .student-history-header h1 {
   margin: 0;
+  color: var(--color-text, #1e293b);
+  font-size: clamp(1.4rem, 2.5vw, 1.85rem);
+  font-weight: 750;
+  letter-spacing: -0.035em;
 }
 
 .student-history-header p {
-  margin-top: 0.35rem;
-  color: var(--color-muted);
+  margin: 0.4rem 0 0;
+  color: var(--color-muted, #64748b);
+  font-size: 0.925rem;
+  line-height: 1.5;
 }
 
 .student-history-course {
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
-  padding: 1.25rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+  min-width: 0;
+  padding: 1.35rem;
+  background: var(--color-surface, #fff);
+  border: 1px solid var(--color-border, #e2e8f0);
+  border-radius: 12px;
+  box-shadow: 0 3px 12px rgb(15 23 42 / 4%);
 }
 
 .student-history-course-header {
@@ -43,57 +62,89 @@
 
 .student-history-course-header h2 {
   margin: 0;
+  color: var(--color-text, #1e293b);
   font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
 
 .student-history-course-header p {
-  margin-top: 0.4rem;
-  color: var(--color-muted);
+  margin: 0.4rem 0 0;
+  color: var(--color-muted, #64748b);
   font-size: 0.9rem;
+  line-height: 1.5;
 }
 
 .student-history-course-header a {
-  color: var(--color-primary);
-  font-size: 0.9rem;
+  flex: 0 0 auto;
+  color: var(--color-primary, #1d4ed8);
+  font-size: 0.875rem;
+  font-weight: 650;
   text-decoration: none;
+  transition: color 150ms ease;
 }
 
 .student-history-course-header a:hover {
-  color: var(--color-primary-hover);
+  color: var(--color-primary-hover, #1e40af);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .student-history-section {
   display: flex;
   flex-direction: column;
   gap: 0.85rem;
+  min-width: 0;
 }
 
 .student-history-section h3 {
   margin: 0;
+  color: var(--color-text, #1e293b);
   font-size: 1rem;
+  font-weight: 700;
 }
 
 .student-history-table-wrap {
+  width: 100%;
+  min-width: 0;
   overflow-x: auto;
+  border: 1px solid var(--color-border, #e2e8f0);
+  border-radius: 9px;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
 }
 
 .student-history-table {
   width: 100%;
   border-collapse: collapse;
   text-align: left;
+  font-size: 0.875rem;
 }
 
 .student-history-table th,
 .student-history-table td {
-  padding: 0.8rem;
-  border-bottom: 1px solid var(--color-border);
+  padding: 0.8rem 0.9rem;
+  border-bottom: 1px solid var(--color-border, #e2e8f0);
   white-space: nowrap;
 }
 
 .student-history-table th {
-  color: var(--color-muted);
-  font-size: 0.85rem;
-  font-weight: 600;
+  color: #475569;
+  font-size: 0.8rem;
+  font-weight: 700;
+  background: #f8fafc;
+}
+
+.student-history-table td {
+  color: var(--color-text, #334155);
+}
+
+.student-history-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.student-history-table tbody tr:hover {
+  background: #f8fafc;
 }
 
 .student-history-quarters {
@@ -104,39 +155,63 @@
 
 .student-history-quarter,
 .student-history-annual {
-  padding: 1rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  min-width: 0;
+  padding: 1.1rem;
+  background: #f8fafc;
+  border: 1px solid var(--color-border, #e2e8f0);
+  border-radius: 10px;
 }
 
 .student-history-quarter h4 {
   margin: 0 0 0.85rem;
+  color: var(--color-text, #1e293b);
+  font-size: 0.95rem;
+  font-weight: 700;
 }
 
 .student-history-quarter p,
 .student-history-annual p {
-  margin-top: 0.55rem;
+  margin: 0.55rem 0 0;
+  color: var(--color-text, #334155);
   font-size: 0.9rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .student-history-status {
-  color: var(--color-muted);
+  color: var(--color-muted, #64748b);
 }
 
 .student-history-alert {
-  color: var(--color-danger);
+  color: var(--color-danger, #dc2626);
 }
 
 @media (max-width: 600px) {
+  .student-history-page {
+    gap: 1.15rem;
+  }
+
   .student-history-course {
     padding: 1rem;
   }
 
   .student-history-course-header {
     flex-direction: column;
+    gap: 0.65rem;
   }
 
   .student-history-quarters {
     grid-template-columns: 1fr;
+  }
+
+  .student-history-table th,
+  .student-history-table td {
+    padding: 0.7rem;
+  }
+}
+
+@media (min-width: 1600px) {
+  .student-history-page {
+    gap: 1.75rem;
   }
 }

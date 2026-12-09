@@ -8,12 +8,13 @@ import ForgotPassword from "./features/auth/ForgotPassword.jsx";
 import ResetPassword from "./features/auth/ResetPassword.jsx";
 import CourseDetail from "./features/courses/CourseDetail.jsx";
 import StudentHistory from "./features/students/StudentHistory.jsx";
+import LoadingState from "./components/LoadingState.jsx";
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
 
   if (loading) {
-    return null;
+    return <LoadingState message="Verificando sesión..." />;
   }
 
   return user ? children : <Navigate to="/login" replace />;
@@ -23,7 +24,7 @@ function PublicOnlyRoute({ children }) {
   const { user, loading } = useAuth();
 
   if (loading) {
-    return null;
+    return <LoadingState message="Verificando sesión..." />;
   }
 
   return user ? <Navigate to="/dashboard" replace /> : children;

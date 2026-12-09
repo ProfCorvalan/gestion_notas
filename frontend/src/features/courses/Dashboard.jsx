@@ -4,9 +4,9 @@ import { useCourses } from "./useCourses.js";
 import CourseForm from "./CourseForm.jsx";
 import DeleteCourseModal from "./DeleteCourseModal.jsx";
 import { useNavigate } from "react-router-dom";
+import LoadingState from "../../components/LoadingState.jsx";
 
 function Dashboard() {
-
   const navigate = useNavigate();
   const {
     courses,
@@ -44,20 +44,20 @@ function Dashboard() {
   };
 
   const handleConfirmDelete = async () => {
-  if (!deletingCourse || deleting) return;
+    if (!deletingCourse || deleting) return;
 
-  setDeleting(true);
-  setDeleteError("");
+    setDeleting(true);
+    setDeleteError("");
 
-  try {
-    await deleteCourse(deletingCourse.id);
-    setDeletingCourse(null);
-  } catch (err) {
-    setDeleteError(err?.message || "No se pudo eliminar el curso.");
-  } finally {
-    setDeleting(false);
-  }
-};
+    try {
+      await deleteCourse(deletingCourse.id);
+      setDeletingCourse(null);
+    } catch (err) {
+      setDeleteError(err?.message || "No se pudo eliminar el curso.");
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const handleCancel = () => {
     setShowForm(false);
@@ -109,7 +109,7 @@ function Dashboard() {
         />
       )}
 
-      {loading && <p className="dashboard-status">Cargando cursos...</p>}
+      {loading && <LoadingState message="Cargando cursos..." />}
       {error && (
         <p className="dashboard-alert" role="alert">
           {error}
@@ -145,7 +145,7 @@ function Dashboard() {
                         type="button"
                         onClick={() => navigate(`/cursos/${course.id}`)}
                       >
-                            Abrir
+                        Abrir
                       </button>
                       <button type="button" onClick={() => handleEdit(course)}>
                         Editar

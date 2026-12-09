@@ -351,28 +351,30 @@ function CourseDetail() {
         </div>
       </header>
 
-      <section ref={studentSectionRef} className="course-detail-add-student">
-        <div className="course-detail-section-header">
-          <div className="course-detail-student-summary">
-            <h2>Alumnos</h2>
-            <span>{students.length} inscriptos</span>
+      {activeQuarter !== null && (
+        <section ref={studentSectionRef} className="course-detail-add-student">
+          <div className="course-detail-section-header">
+            <div className="course-detail-student-summary">
+              <h2>Alumnos</h2>
+              <span>{students.length} inscriptos</span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowStudentForm((current) => !current)}
+            >
+              {showStudentForm ? "Cancelar" : "Agregar alumno"}
+            </button>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setShowStudentForm((current) => !current)}
-          >
-            {showStudentForm ? "Cancelar" : "Agregar alumno"}
-          </button>
-        </div>
-
-        {showStudentForm && (
-          <StudentForm
-            onStudentCreated={handleStudentCreated}
-            onCancel={() => setShowStudentForm(false)}
-          />
-        )}
-      </section>
+          {showStudentForm && (
+            <StudentForm
+              onStudentCreated={handleStudentCreated}
+              onCancel={() => setShowStudentForm(false)}
+            />
+          )}
+        </section>
+      )}
 
       <section className="course-detail-grades">
         <nav

@@ -1,5 +1,6 @@
 import { Link, useParams } from "react-router-dom";
 import { useStudentHistory } from "./useStudentHistory.js";
+import LoadingState from "../../components/LoadingState.jsx";
 
 import "./StudentHistory.css";
 
@@ -14,7 +15,7 @@ function StudentHistory() {
   const { history, loading, error } = useStudentHistory(studentId);
 
   if (loading) {
-    return <p className="student-history-status">Cargando historial...</p>;
+    return <LoadingState message="Cargando historial..." />;
   }
 
   if (error) {

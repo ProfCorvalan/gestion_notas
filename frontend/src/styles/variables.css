@@ -19,11 +19,17 @@
 
   --color-background: #f4f7fa;
   --color-surface: #ffffff;
+  --color-surface-alt: #f8fafc;
   --color-border: #d0d7de;
+
+  --color-danger: #dc2626;
+  --color-success: #15803d;
 
   --radius-sm: 0.5rem;
   --radius-md: 0.75rem;
   --radius-lg: 1rem;
 
   --space-page: clamp(1rem, 4vw, 2.5rem);
+
+  --shadow-card: 0 3px 12px rgb(15 23 42 / 4%), 0 1px 3px rgb(15 23 42 / 3%);
 }

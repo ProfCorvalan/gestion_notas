@@ -15,27 +15,34 @@
 
 .course-grade-grid-header h2 {
   margin: 0;
-  font-size: 1.1rem;
-  font-weight: 600;
+  color: var(--color-text);
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
 
 .course-grade-grid-error {
   margin: 0;
-  padding: 0.75rem 1rem;
-  border: 1px solid #fecaca;
-  border-radius: 6px;
+  padding: 0.85rem 1rem;
+  color: #991b1b;
   background: #fef2f2;
-  color: #b91c1c;
-  font-size: 0.9rem;
+  border: 1px solid #fecaca;
+  border-radius: var(--radius-md);
+  font-size: 0.875rem;
+  line-height: 1.5;
 }
 
 .course-grade-grid-scroll {
   width: 100%;
+  max-height: min(72vh, 850px);
   overflow: auto;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  background: var(--color-surface);
-  scrollbar-gutter: stable;
+  background: #fff;
+  border: 1px solid #dbe3ed;
+  border-radius: var(--radius-lg);
+  box-shadow: 0 4px 16px rgb(15 23 42 / 4%);
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+  overscroll-behavior: contain;
 }
 
 .course-grade-grid-table {
@@ -43,23 +50,24 @@
   min-width: 100%;
   border-collapse: separate;
   border-spacing: 0;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
 }
 
 .course-grade-grid-table th,
 .course-grade-grid-table td {
   min-width: 100px;
-  padding: 0.65rem 0.75rem;
-  border-right: 1px solid var(--color-border);
-  border-bottom: 1px solid var(--color-border);
+  padding: 0.7rem 0.8rem;
+  border-right: 1px solid #e2e8f0;
+  border-bottom: 1px solid #e2e8f0;
   text-align: center;
   vertical-align: middle;
   white-space: nowrap;
 }
 
 .course-grade-grid-table th {
-  background: var(--color-surface-secondary);
-  font-weight: 600;
+  color: #475569;
+  background: #f8fafc;
+  font-weight: 700;
 }
 
 .course-grade-grid-table thead th {
@@ -77,7 +85,6 @@
   z-index: 2;
 }
 
-/* Encabezado vacío de numeración */
 .course-grade-grid-table thead th.course-grade-grid-number-header {
   position: sticky;
   top: 0;
@@ -87,10 +94,9 @@
   min-width: 52px;
   max-width: 52px;
   padding: 0;
-  background-color: #ffffff;
+  background: #f1f5f9;
 }
 
-/* Numeración fija */
 .course-grade-grid-table tbody td.course-grade-grid-number {
   position: sticky;
   left: 0;
@@ -98,23 +104,22 @@
   width: 52px;
   min-width: 52px;
   max-width: 52px;
-  padding-left: 0.35rem;
-  padding-right: 0.35rem;
-  background-color: #ffffff;
-  color: var(--color-text-secondary);
+  padding-inline: 0.35rem;
+  color: #64748b;
+  background: #f8fafc;
+  font-size: 0.8rem;
   font-variant-numeric: tabular-nums;
 }
 
-/* Columna Alumno fija */
 .course-grade-grid-table thead th.course-grade-grid-student-header {
   position: sticky;
   top: 0;
   left: 52px;
   z-index: 5;
-  width: 190px;
-  min-width: 190px;
-  max-width: 190px;
-  background-color: #ffffff;
+  width: 155px;
+  min-width: 155px;
+  max-width: 155px;
+  background: #f1f5f9;
   text-align: center;
 }
 
@@ -122,34 +127,49 @@
   position: sticky;
   left: 52px;
   z-index: 4;
-  width: 190px;
-  min-width: 190px;
-  max-width: 190px;
-  background-color: #ffffff;
+  width: 155px;
+  min-width: 155px;
+  max-width: 155px;
+  color: var(--color-text);
+  background: #fff !important;
   text-align: center;
   white-space: normal;
   overflow-wrap: anywhere;
-  font-weight: 500;
+  font-weight: 600;
 }
 
-/* Fondos uniformes y opacos */
+.course-grade-grid-table tbody td.course-grade-grid-effective {
+  border-right: 2px solid #cbd5e1;
+}
+
 .course-grade-grid-table tbody td,
 .course-grade-grid-table tbody th {
-  background-color: #ffffff;
+  background: #fff;
+}
+
+.course-grade-grid-table tbody tr {
+  transition: background 120ms ease;
 }
 
 .course-grade-grid-table tbody tr:hover td,
 .course-grade-grid-table tbody tr:hover th {
-  background-color: #f1f5f9;
+  background: #f5f9ff;
 }
 
-/* Mantener opacidad en las columnas fijas */
+.course-grade-grid-table tbody tr:hover td.course-grade-grid-number,
+.course-grade-grid-table tbody tr:hover th.course-grade-grid-student {
+  background: #f5f9ff !important;
+}
+
+.course-grade-grid-table tbody td.course-grade-grid-number {
+  background: #f8fafc;
+}
+
 .course-grade-grid-table tbody td.course-grade-grid-number,
 .course-grade-grid-table tbody th.course-grade-grid-student {
   opacity: 1;
 }
 
-/* Encabezados de evaluaciones */
 .course-grade-grid-evaluation-header {
   display: flex;
   align-items: center;
@@ -167,47 +187,54 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  flex: 0 0 auto;
+  width: 1.6rem;
+  height: 1.6rem;
   padding: 0;
-  border: 0;
-  border-radius: 4px;
+  color: #64748b;
   background: transparent;
-  color: var(--color-text-secondary);
+  border: 0;
+  border-radius: var(--radius-sm);
   font-size: 1.2rem;
   cursor: pointer;
+  transition:
+    color 140ms ease,
+    background 140ms ease;
 }
 
 .course-grade-grid-delete-button:hover {
-  background: #fee2e2;
   color: #b91c1c;
+  background: #fee2e2;
 }
 
-/* Inputs de notas sin recuadros permanentes */
 .course-grade-grid-input {
   width: 76px;
   max-width: 100%;
-  padding: 0.45rem 0.35rem;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  background: transparent;
+  min-height: 2.1rem;
+  padding: 0.4rem 0.35rem;
   color: var(--color-text);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
   font: inherit;
   text-align: center;
   font-variant-numeric: tabular-nums;
   outline: none;
-  box-shadow: none;
+  transition:
+    background 140ms ease,
+    border-color 140ms ease,
+    box-shadow 140ms ease;
 }
 
 .course-grade-grid-input:hover {
-  background: var(--color-surface-secondary);
+  background: #f1f5f9;
 }
 
 .course-grade-grid-input:focus {
+  background: #fff;
   border-color: var(--color-primary);
-  background: var(--color-surface);
   outline: none;
-  box-shadow: none;
+  box-shadow: 0 0 0 3px rgb(29 78 216 / 12%);
 }
 
 .course-grade-grid-input:disabled {
@@ -215,49 +242,52 @@
   cursor: default;
 }
 
-/* Nota final: siempre en negrita */
 .course-grade-grid-table tbody td.course-grade-grid-effective {
-  font-weight: 700;
-}
-
-/* Promedio */
-.course-grade-grid-average {
-  font-weight: 600;
+  color: #1e3a8a;
+  font-weight: 750;
   font-variant-numeric: tabular-nums;
 }
 
-/* Intensificación */
+.course-grade-grid-average {
+  color: #1e40af;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
 .course-grade-grid-intensification input {
   width: 76px;
 }
 
-/* RITE */
 .course-grade-grid-rite select {
-  min-width: 70px;
-  padding: 0.4rem;
-  border: 1px solid var(--color-border);
-  border-radius: 5px;
-  background: var(--color-surface);
+  min-width: 80px;
+  min-height: 2.2rem;
+  padding: 0.4rem 0.5rem;
   color: var(--color-text);
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  border-radius: var(--radius-sm);
   font: inherit;
   text-align: center;
   cursor: pointer;
 }
 
-/* Integradora */
+.course-grade-grid-rite select:focus-visible {
+  outline: 3px solid rgb(29 78 216 / 18%);
+  outline-offset: 1px;
+}
+
 .course-grade-grid-integrative {
   min-width: 110px;
 }
 
-/* Tabla vacía */
 .course-grade-grid-empty {
   padding: 2rem !important;
-  color: var(--color-text-secondary);
+  color: #64748b !important;
   text-align: center !important;
   white-space: normal !important;
+  background: #fff !important;
 }
 
-/* Bordes finales */
 .course-grade-grid-table th:last-child,
 .course-grade-grid-table td:last-child {
   border-right: 0;
@@ -269,31 +299,57 @@
 }
 
 @media (max-width: 640px) {
+  .course-grade-grid {
+    gap: 0.85rem;
+  }
+
+  .course-grade-grid-table {
+    font-size: 0.8125rem;
+  }
+
   .course-grade-grid-table th,
   .course-grade-grid-table td {
-    padding: 0.55rem;
+    min-width: 76px;
+    padding: 0.45rem 0.35rem;
+  }
+
+  .course-grade-grid-table thead th.course-grade-grid-number-header,
+  .course-grade-grid-table tbody td.course-grade-grid-number {
+    display: none;
   }
 
   .course-grade-grid-table thead th.course-grade-grid-student-header,
   .course-grade-grid-table tbody th.course-grade-grid-student {
-    width: 155px;
-    min-width: 155px;
-    max-width: 155px;
+    left: 0;
+    width: 125px;
+    min-width: 125px;
+    max-width: 125px;
   }
 
   .course-grade-grid-header h2 {
     font-size: 1rem;
   }
+
+  .course-grade-grid-scroll {
+    max-height: 68vh;
+    border-radius: var(--radius-md);
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .course-grade-grid-input {
+    width: 60px;
+    padding-inline: 0.2rem;
+  }
+
+  .course-grade-grid-intensification input {
+    width: 60px;
+  }
 }
 
-/* Igualar el fondo de Alumno al de las demás celdas */
-.course-grade-grid-table tbody th.course-grade-grid-student {
-  background: #ffffff !important;
-  color: var(--color-text) !important;
-  font-weight: 500;
-}
-
-/* Mismo comportamiento al pasar el cursor */
-.course-grade-grid-table tbody tr:hover th.course-grade-grid-student {
-  background: #f1f5f9 !important;
+@media (prefers-reduced-motion: reduce) {
+  .course-grade-grid-table tbody tr,
+  .course-grade-grid-delete-button,
+  .course-grade-grid-input {
+    transition: none;
+  }
 }

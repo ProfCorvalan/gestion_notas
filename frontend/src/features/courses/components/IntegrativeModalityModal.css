@@ -6,7 +6,9 @@
   align-items: center;
   justify-content: center;
   padding: 1rem;
-  background: rgb(0 0 0 / 45%);
+  overflow-y: auto;
+  background: rgb(15 23 42 / 48%);
+  backdrop-filter: blur(3px);
 }
 
 .integrative-modality-modal {
@@ -15,25 +17,29 @@
   gap: 1.25rem;
   width: 100%;
   max-width: 27rem;
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
   padding: 1.5rem;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  box-shadow: 0 12px 32px rgb(0 0 0 / 15%);
+  background: #fff;
+  border: 1px solid #dbe3ed;
+  border-radius: var(--radius-lg);
+  box-shadow: 0 20px 55px rgb(15 23 42 / 20%);
 }
 
 .integrative-modality-header h2 {
   margin: 0;
   color: var(--color-text);
   font-size: 1.1rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
 
 .integrative-modality-header p,
 .integrative-modality-body p {
   margin: 0.5rem 0 0;
-  color: var(--color-text-secondary);
+  color: var(--color-muted);
   font-size: 0.85rem;
-  line-height: 1.5;
+  line-height: 1.55;
 }
 
 .integrative-modality-body {
@@ -43,48 +49,71 @@
 }
 
 .integrative-modality-body label {
-  font-size: 0.875rem;
-  font-weight: 600;
+  color: #334155;
+  font-size: 0.85rem;
+  font-weight: 650;
 }
 
 .integrative-modality-body select {
   width: 100%;
-  min-height: 2.5rem;
-  padding: 0.5rem 0.7rem;
+  min-height: 2.7rem;
+  padding: 0.55rem 0.8rem;
   color: var(--color-text);
-  background: var(--color-background);
-  border: 1px solid var(--color-border);
+  background: #fff;
+  border: 1px solid #cbd5e1;
   border-radius: var(--radius-sm);
   font: inherit;
   font-size: 0.875rem;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.integrative-modality-body select:focus {
+  border-color: var(--color-primary);
+  outline: none;
+  box-shadow: 0 0 0 3px rgb(29 78 216 / 12%);
 }
 
 .integrative-modality-actions {
   display: flex;
   justify-content: flex-end;
   gap: 0.65rem;
+  padding-top: 0.25rem;
 }
 
 .integrative-modality-actions button {
-  min-height: 2.35rem;
-  padding: 0.45rem 0.85rem;
-  border: 1px solid var(--color-border);
+  min-height: 2.45rem;
+  padding: 0.5rem 0.95rem;
+  border: 1px solid #dbe3ed;
   border-radius: var(--radius-sm);
   font: inherit;
   font-size: 0.85rem;
+  font-weight: 650;
   cursor: pointer;
+  transition:
+    background 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
 }
 
 .integrative-modality-actions button:first-child {
-  color: var(--color-text-secondary);
-  background: transparent;
+  color: #334155;
+  background: #fff;
+}
+
+.integrative-modality-actions button:first-child:hover:not(:disabled) {
+  background: #f1f5f9;
 }
 
 .integrative-modality-actions button:last-child {
   color: #fff;
   background: var(--color-primary);
   border-color: var(--color-primary);
-  font-weight: 600;
+}
+
+.integrative-modality-actions button:last-child:hover:not(:disabled) {
+  background: var(--color-primary-hover);
 }
 
 .integrative-modality-actions button:disabled {
@@ -93,17 +122,25 @@
 }
 
 .integrative-modality-error {
-  color: var(--color-danger) !important;
+  color: #b91c1c !important;
+  font-size: 0.85rem !important;
+  line-height: 1.5;
 }
 
 .integrative-modality-body select:focus-visible,
 .integrative-modality-actions button:focus-visible {
-  outline: 2px solid var(--color-primary);
+  outline: 3px solid rgb(29 78 216 / 22%);
   outline-offset: 2px;
 }
 
 @media (max-width: 480px) {
+  .integrative-modality-overlay {
+    align-items: end;
+    padding: 0.65rem;
+  }
+
   .integrative-modality-modal {
+    max-height: calc(100dvh - 1.3rem);
     padding: 1.15rem;
   }
 
@@ -113,5 +150,13 @@
 
   .integrative-modality-actions button {
     width: 100%;
+    min-height: 2.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .integrative-modality-body select,
+  .integrative-modality-actions button {
+    transition: none;
   }
 }

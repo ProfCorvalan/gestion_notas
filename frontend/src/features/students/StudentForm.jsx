@@ -108,16 +108,16 @@ function StudentForm({
       )}
 
       <div className="student-form-actions">
+        <button type="button" onClick={onCancel} disabled={loading}>
+          Cancelar
+        </button>
+
         <button type="submit" disabled={loading}>
           {loading
             ? "Guardando..."
             : isEditing
               ? "Guardar cambios"
               : "Guardar alumno"}
-        </button>
-
-        <button type="button" onClick={onCancel} disabled={loading}>
-          Cancelar
         </button>
       </div>
     </form>

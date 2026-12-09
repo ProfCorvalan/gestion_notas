@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "gestion-notas",
+  "name": "notas",
   "compatibility_date": "2026-12-08",
   "assets": {
     "directory": "./dist",
