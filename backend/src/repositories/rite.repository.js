@@ -35,28 +35,24 @@ export const findRiteByCourseAndQuarter = async (courseId, quarter) => {
       [quarter, quarter, courseId],
     );
 
-    const rows = await Promise.all(
-      enrollments.map(async (enrollment) => {
-        const average = await calculateStudentAverage(
-          connection,
-          courseId,
-          quarter,
-          enrollment.inscripcion_id,
-        );
-
-        return {
-          ...enrollment,
-          promedio: average,
-        };
-      }),
+    // Calcular todos los promedios con una única consulta.
+    const averages = await calculateCourseAverages(
+      connection,
+      courseId,
+      quarter,
     );
 
-    return rows.map((row) => ({
-      ...row,
-      inscripcion_id: row.inscripcion_id.toString(),
-      alumno_id: row.alumno_id.toString(),
-      promedio: row.promedio === null ? null : Number(row.promedio),
-    }));
+    return enrollments.map((enrollment) => {
+      const enrollmentId = String(enrollment.inscripcion_id);
+      const average = averages.get(enrollmentId) ?? null;
+
+      return {
+        ...enrollment,
+        inscripcion_id: enrollmentId,
+        alumno_id: String(enrollment.alumno_id),
+        promedio: average === null ? null : Number(average),
+      };
+    });
   } finally {
     connection.release();
   }
