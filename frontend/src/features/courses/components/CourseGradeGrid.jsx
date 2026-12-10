@@ -55,16 +55,18 @@ function CourseGradeGrid({
   useEffect(() => {
     if (!isClosed || !scrollRef.current) return;
 
-    requestAnimationFrame(() => {
+    const frame = requestAnimationFrame(() => {
       const container = scrollRef.current;
 
       if (!container) return;
 
       container.scrollTo({
         left: container.scrollWidth,
-        behavior: "instant",
+        behavior: "auto",
       });
     });
+
+    return () => cancelAnimationFrame(frame);
   }, [isClosed, rite.length]);
 
   const notesMap = new Map(
@@ -311,13 +313,17 @@ function CourseGradeGrid({
     const nextRow = Number(currentInput.dataset.gradeRow) + direction[0];
     const nextColumn = Number(currentInput.dataset.gradeColumn) + direction[1];
 
+    const saved = await handleNoteSave(enrollmentId, evaluationId, note, value);
+
+    if (!saved || !tableRef.current) return;
+
+    // Se vuelve a buscar después del guardado para evitar usar
+    // una referencia a un input que haya sido reemplazado por React.
     const nextInput = tableRef.current.querySelector(
       `input[data-grade-row="${nextRow}"][data-grade-column="${nextColumn}"]:not(:disabled)`,
     );
 
-    const saved = await handleNoteSave(enrollmentId, evaluationId, note, value);
-
-    if (saved && nextInput) {
+    if (nextInput) {
       nextInput.focus();
       nextInput.select();
     }
@@ -341,7 +347,7 @@ function CourseGradeGrid({
         className="course-grade-grid-input"
         value={getInputValue(enrollmentId, evaluationId, note)}
         placeholder={note?.estado === "ausente" ? "Ausente" : ""}
-        disabled={isClosed || savingCells[key]}
+        disabled={isClosed || Boolean(savingCells[key])}
         maxLength={5}
         aria-label={`${student.apellido}, ${student.nombre} - ${evaluation.titulo || "Integradora"}`}
         data-grade-cell="true"
@@ -425,7 +431,7 @@ function CourseGradeGrid({
                       type="button"
                       className="course-grade-grid-delete-button"
                       onClick={() => onDeleteEvaluation(evaluation)}
-                      aria-label={`Eliminar evaluación ${evaluation.titulo}`}
+                      aria-label={`Eliminar evaluación ${evaluation.titulo || "Integradora"}`}
                       title="Eliminar evaluación"
                     >
                       ×
@@ -508,8 +514,6 @@ function CourseGradeGrid({
                         ? getStudentNote(student, recovery.id)
                         : null;
 
-                      // Si no hay registro de recuperatorio, conserva la nota original.
-                      // Si existe un registro, respeta su estado.
                       const effectiveNote = recoveryNote?.nota_id
                         ? recoveryNote
                         : note;

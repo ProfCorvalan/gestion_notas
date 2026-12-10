@@ -49,6 +49,37 @@ const lockOpenQuarter = async (connection, courseId, quarter) => {
   return states[0];
 };
 
+const lockCourse = async (connection, courseId) => {
+  const [courses] = await connection.execute(
+    `SELECT id
+     FROM curso
+     WHERE id = ?
+     FOR UPDATE`,
+    [courseId],
+  );
+
+  if (courses.length === 0) {
+    throwNotFound("Curso no encontrado");
+  }
+};
+
+const ensureCourseHasEnrollments = async (connection, courseId) => {
+  const [enrollments] = await connection.execute(
+    `SELECT id
+     FROM inscripcion
+     WHERE curso_id = ?
+     LIMIT 1
+     FOR UPDATE`,
+    [courseId],
+  );
+
+  if (enrollments.length === 0) {
+    throwConflict(
+      "No podés crear evaluaciones porque el curso no tiene alumnos inscriptos",
+    );
+  }
+};
+
 const lockOriginalEvaluation = async (
   connection,
   evaluationId,
@@ -114,11 +145,15 @@ export const createEvaluation = async (courseId, evaluationData) => {
   try {
     await connection.beginTransaction();
 
+    await lockCourse(connection, courseId);
+
     const quarterState = await lockOpenQuarter(
       connection,
       courseId,
       evaluationData.cuatrimestre,
     );
+
+    await ensureCourseHasEnrollments(connection, courseId);
 
     if (
       evaluationData.tipo === "integradora" &&
@@ -250,6 +285,8 @@ export const updateEvaluation = async (
   try {
     await connection.beginTransaction();
 
+    await lockCourse(connection, courseId);
+
     const quarter = await findQuarterBeforeLock(
       connection,
       evaluationId,
@@ -323,6 +360,8 @@ export const deleteEvaluation = async (evaluationId, courseId) => {
 
   try {
     await connection.beginTransaction();
+
+    await lockCourse(connection, courseId);
 
     const quarter = await findQuarterBeforeLock(
       connection,

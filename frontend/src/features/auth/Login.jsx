@@ -56,7 +56,7 @@ function Login() {
               <circle cx="43" cy="34" r="2.5" fill="#fbbf24" />
             </svg>
           </div>
-          <span>GestionApp</span>
+          <span>Aulix</span>
         </header>
 
         <div className="auth-heading">
@@ -109,7 +109,7 @@ function Login() {
         </p>
       </section>
 
-      <p className="auth-legal">GestionApp · Gestión académica</p>
+      <p className="auth-legal">Aulix · Gestión académica</p>
     </main>
   );
 }

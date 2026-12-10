@@ -241,6 +241,46 @@
   text-align: center;
 }
 
+/* ---------- Pantallas grandes ---------- */
+
+@media (min-width: 1600px) {
+  .auth-card {
+    width: min(100%, 25rem);
+    padding: 2rem;
+  }
+
+  .auth-brand {
+    font-size: 1.1rem;
+    margin-bottom: 1.9rem;
+  }
+
+  .auth-brand-icon {
+    width: 2.4rem;
+    height: 2.4rem;
+  }
+
+  .auth-brand-icon svg {
+    width: 1.6rem;
+    height: 1.6rem;
+  }
+
+  .auth-heading h1 {
+    font-size: 1.5rem;
+  }
+
+  .auth-card form {
+    gap: 1rem;
+  }
+
+  .form-group input,
+  .auth-card button {
+    min-height: 2.65rem;
+    font-size: 0.85rem;
+  }
+}
+
+/* ---------- Mobile ---------- */
+
 @media (max-width: 480px) {
   .auth-page {
     padding: 1.25rem;
@@ -264,6 +304,8 @@
     margin-top: 1.5rem;
   }
 }
+
+/* ---------- Pantallas bajas ---------- */
 
 @media (max-height: 650px) {
   .auth-page {
@@ -290,6 +332,8 @@
     margin-bottom: 1.25rem;
   }
 }
+
+/* ---------- Accesibilidad ---------- */
 
 @media (prefers-reduced-motion: reduce) {
   .form-group input,

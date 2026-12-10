@@ -113,7 +113,7 @@ function MainLayout() {
       <header className="main-header">
         <h1>
           <Link to="/dashboard" className="main-header-brand">
-            GestionApp
+            Aulix
           </Link>
         </h1>
 
